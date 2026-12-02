@@ -236,105 +236,6 @@ pre.sql{direction:ltr;text-align:left;background:#0c0f21;color:#cfe3ff;padding:1
 const SUPA_URL='https://clbxjprafigekbgpzhnp.supabase.co';
 const SUPA_KEY='sb_publishable_SDWVEWZsbRFQHOR_zZY7vA_wpQ4Gn4E';
 let sb=null;try{sb=window.supabase.createClient(SUPA_URL,SUPA_KEY)}catch(e){console.error(e)}
-const SETUP_SQL=`-- ======= Top Manager Ultra — إعداد قاعدة البيانات =======
--- الصق هذا الملف كاملاً في Supabase > SQL Editor ثم اضغط Run (آمن للتشغيل أكثر من مرة)
-
--- 1) جدول المستخدمين (أول حساب يُنشأ يصبح مديراً تلقائياً)
-create table if not exists public.profiles(
-  id uuid primary key references auth.users(id) on delete cascade,
-  email text,
-  full_name text,
-  role text not null default 'user' check (role in ('admin','user')),
-  created_at timestamptz not null default now()
-);
-
-create or replace function public.handle_new_user() returns trigger
-language plpgsql security definer set search_path = public as $$
-begin
-  insert into public.profiles(id,email,full_name,role)
-  values(new.id,new.email,
-         coalesce(new.raw_user_meta_data->>'full_name',split_part(new.email,'@',1)),
-         case when exists(select 1 from public.profiles where role='admin') then 'user' else 'admin' end)
-  on conflict (id) do nothing;
-  return new;
-end $$;
-
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created after insert on auth.users
-for each row execute function public.handle_new_user();
-
-create or replace function public.is_admin() returns boolean
-language sql security definer stable set search_path = public as $$
-  select exists(select 1 from public.profiles where id = auth.uid() and role = 'admin')
-$$;
-
--- حسابات سبق إنشاؤها قبل تشغيل هذا الملف
-insert into public.profiles(id,email,full_name,role)
-select u.id,u.email,coalesce(u.raw_user_meta_data->>'full_name',split_part(u.email,'@',1)),
-       case when not exists(select 1 from public.profiles where role='admin')
-             and row_number() over(order by u.created_at)=1 then 'admin' else 'user' end
-from auth.users u
-on conflict (id) do nothing;
-
-alter table public.profiles enable row level security;
-drop policy if exists p_sel on public.profiles;
-drop policy if exists p_upd on public.profiles;
-create policy p_sel on public.profiles for select to authenticated using (true);
-create policy p_upd on public.profiles for update to authenticated using (public.is_admin()) with check (public.is_admin());
-
--- صلاحية الكاشير
-alter table public.profiles drop constraint if exists profiles_role_check;
-alter table public.profiles add constraint profiles_role_check check (role in ('admin','user','cashier'));
-
-create or replace function public.is_staff() returns boolean
-language sql security definer stable set search_path = public as $$
-  select not exists(select 1 from public.profiles where id = auth.uid() and role = 'cashier')
-$$;
-
--- 2) جداول البيانات (المدير والمستخدم يقرآن ويضيفان ويعدّلان، الكاشير محدود بالبيع — الحذف للمدير فقط)
-do $$
-declare t text; r text; i text; u text;
-begin
-  foreach t in array array['warehouses','products','stock','moves','customers','suppliers','sales','purchases','payments','expenses','returns','groups'] loop
-    execute format('create table if not exists public.%I(id text primary key, data jsonb not null default ''{}''::jsonb, created_at timestamptz not null default now(), created_by uuid default auth.uid())', t);
-    execute format('alter table public.%I enable row level security', t);
-    execute format('drop policy if exists a_sel on public.%I', t);
-    execute format('drop policy if exists a_ins on public.%I', t);
-    execute format('drop policy if exists a_upd on public.%I', t);
-    execute format('drop policy if exists a_del on public.%I', t);
-    -- r: القراءة ، i: الإضافة ، u: التعديل
-    r := 'true'; i := 'public.is_staff()'; u := 'public.is_staff()';
-    if t in ('suppliers','purchases','expenses') then r := 'public.is_staff()'; end if;
-    if t in ('stock','customers') then i := 'true'; u := 'true'; end if;
-    if t in ('moves','sales') then i := 'true'; end if;
-    if t = 'payments' then r := 'public.is_staff() or data->>''type'' = ''c'''; i := r; end if;
-    if t = 'returns' then r := 'public.is_staff() or data->>''type'' = ''s'''; i := r; end if;
-    execute format('create policy a_sel on public.%I for select to authenticated using (%s)', t, r);
-    execute format('create policy a_ins on public.%I for insert to authenticated with check (%s)', t, i);
-    execute format('create policy a_upd on public.%I for update to authenticated using (%s) with check (%s)', t, u, u);
-    execute format('create policy a_del on public.%I for delete to authenticated using (public.is_admin())', t);
-  end loop;
-
-  -- الموظفون والرواتب وحركات الخزينة اليدوية: للمدير فقط
-  foreach t in array array['employees','salaries','cash'] loop
-    execute format('create table if not exists public.%I(id text primary key, data jsonb not null default ''{}''::jsonb, created_at timestamptz not null default now(), created_by uuid default auth.uid())', t);
-    execute format('alter table public.%I enable row level security', t);
-    execute format('drop policy if exists adm_all on public.%I', t);
-    execute format('create policy adm_all on public.%I for all to authenticated using (public.is_admin()) with check (public.is_admin())', t);
-  end loop;
-end $$;
-
--- 3) صلاحيات الوصول للجداول (يحل خطأ: permission denied for table)
-grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on all tables in schema public to authenticated;
-grant execute on all functions in schema public to authenticated;
-alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
-alter default privileges in schema public grant execute on functions to authenticated;
-
--- تحديث الكاش الخاص بـ API
-notify pgrst, 'reload schema';
-`;
-
 /* ============ أدوات ============ */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -385,8 +286,8 @@ const NEWT=['returns','groups','cash'];   /* جداول أضيفت في التح
 let needSQL=false;
 const isCashier=()=>ME&&ME.role==='cashier';
 const roleName=()=>isAdmin()?'مدير':isCashier()?'كاشير':'مستخدم';
-function needUpgrade(){if(!needSQL)return false;if(isAdmin())showSetup(false);else toast('اطلب من المدير تحديث قاعدة البيانات أولاً','err');return true}
-const upgradeNote=()=>needSQL?'<div class="card no-print" style="margin-bottom:14px;border-color:var(--warn)">⚠️ هذه الميزة تحتاج تحديث قاعدة البيانات: '+(isAdmin()?'<button class="btn sm" onclick="showSetup()">عرض كود SQL</button>':'اطلب ذلك من المدير.')+'</div>':'';
+function needUpgrade(){if(!needSQL)return false;toast('هذه الميزة غير متاحة بعد — تواصل مع مسؤول النظام','err');return true}
+const upgradeNote=()=>needSQL?'<div class="card no-print" style="margin-bottom:14px;border-color:var(--warn)">⚠️ هذه الميزة غير متاحة بعد، تواصل مع مسؤول النظام.</div>':'';
 /* Supabase يُرجع 1000 صف كحد أقصى في الطلب الواحد، لذلك نقرأ على دفعات */
 async function fetchAll(n){
   const out=[];
@@ -481,19 +382,18 @@ async function enter(user){
   try{await loadAll()}
   catch(e){
     console.error(e);
-    if(/does not exist|schema cache|42P01|PGRST205|permission denied|42501/i.test((e.message||'')+(e.code||''))){document.body.classList.add('out');showSetup(true);return}
+    if(/does not exist|schema cache|42P01|PGRST205|permission denied|42501/i.test((e.message||'')+(e.code||''))){document.body.classList.add('out');showSetup();return}
     toast('تعذّر تحميل البيانات: '+e.message,'err');
   }
   document.body.classList.remove('out');
   $('#suser').innerHTML='👤 '+esc(ME.name)+' <span class="role">'+roleName()+'</span>';
   if(!location.hash)location.hash='#home';
   go();
-  if(ME.noProfile){toast('لم يُعثر على ملف حسابك — شغّل كود SQL ثم أعد الدخول','err');showSetup(true)}
-  else if(needSQL&&isAdmin())showSetup(false);
+  if(ME.noProfile){toast('لم يُعثر على ملف حسابك — تواصل مع مسؤول النظام','err')}
 }
 async function logout(){try{await sb.auth.signOut()}catch(e){}ME=null;resetS();closeM();document.body.classList.add('out');authMode='in';drawAuth()}
-function showSetup(first){
-  modal('⚙️ إعداد قاعدة البيانات',`<p>${first?'جداول النظام أو صلاحياتها غير مُعدّة بعد في مشروع Supabase. ':needSQL?'<b>يلزم تحديث قاعدة البيانات</b> لتفعيل المرتجعات والمجموعات والخزينة وصلاحية الكاشير (بياناتك الحالية لا تتأثر). ':''}افتح <b>Supabase ← SQL Editor ← New query</b> ثم الصق الكود التالي واضغط <b>Run</b>. بعدها أعد تحميل الصفحة.</p><pre class="sql" id="sqlbox">${esc(SETUP_SQL)}</pre>`,{wide:true,onOk:()=>{navigator.clipboard.writeText(SETUP_SQL).then(()=>toast('تم نسخ الكود ✔')).catch(()=>{const r=document.createRange();r.selectNodeContents($('#sqlbox'));getSelection().removeAllRanges();getSelection().addRange(r);toast('حدد الكود وانسخه يدوياً')});return false},ok:'📋 نسخ الكود',noFocus:1});
+function showSetup(){
+  modal('⚠️ قاعدة البيانات غير جاهزة','<p>إعداد قاعدة البيانات لم يكتمل. تواصل مع مسؤول النظام ثم أعد تحميل الصفحة.</p>',{ok:'حسناً',onOk:()=>{}});
 }
 
 /* ============ التنقل ============ */
@@ -1042,7 +942,7 @@ function vSet(){
   $('#view').innerHTML=`<div class="sgrid">
   <div class="card"><h3>👤 حسابي</h3><p><b>${esc(ME.name)}</b><br><small style="color:var(--muted)" dir="ltr">${esc(ME.email||'')}</small></p><p style="margin-top:8px"><span class="badge ${isAdmin()?'b-pur':'b-info'}">${isAdmin()?'مدير النظام':roleName()}</span></p><label style="margin-top:12px">كلمة مرور جديدة<input class="in" type="password" id="np" minlength="6" dir="ltr"></label><div class="srow"><button class="btn" id="chp">تغيير كلمة المرور</button><button class="btn red" onclick="doExit()">تسجيل الخروج</button></div></div>
   <div class="card"><h3>⚙️ عام</h3><label>العملة<input class="in" id="cur" value="${esc(pref.cur)}"></label><div class="srow"><button class="btn" id="svc">حفظ</button><button class="btn ghost" onclick="toggleTheme();go()">تبديل الوضع الليلي 🌙</button></div></div>
-  <div class="card"><h3>☁️ قاعدة البيانات</h3><p class="hint">المشروع: <span dir="ltr">${SUPA_URL.replace('https://','')}</span><br>كل البيانات محفوظة في Supabase ومشتركة بين جميع المستخدمين.</p><div class="srow"><button class="btn ghost" id="rl">🔄 إعادة تحميل البيانات</button>${isAdmin()?'<button class="btn ghost" id="bk">💾 نسخة احتياطية</button><button class="btn ghost" onclick="restorePick()">♻️ استعادة نسخة</button><button class="btn ghost" onclick="showSetup()">📜 كود SQL للإعداد</button>':''}</div></div></div>`;
+  <div class="card"><h3>☁️ قاعدة البيانات</h3><p class="hint">المشروع: <span dir="ltr">${SUPA_URL.replace('https://','')}</span><br>كل البيانات محفوظة في Supabase ومشتركة بين جميع المستخدمين.</p><div class="srow"><button class="btn ghost" id="rl">🔄 إعادة تحميل البيانات</button>${isAdmin()?'<button class="btn ghost" id="bk">💾 نسخة احتياطية</button><button class="btn ghost" onclick="restorePick()">♻️ استعادة نسخة</button>':''}</div></div></div>`;
   $('#svc').onclick=()=>{pref.cur=$('#cur').value.trim()||'ج.م';savePref();toast('تم الحفظ ✔')};
   $('#chp').onclick=async()=>{const p=$('#np').value;if(p.length<6)return toast('كلمة المرور 6 أحرف على الأقل','err');const {error}=await sb.auth.updateUser({password:p});error?toast(error.message,'err'):(toast('تم تغيير كلمة المرور ✔'),$('#np').value='')};
   $('#rl').onclick=async()=>{try{await loadAll();toast('تم تحديث البيانات ✔');go()}catch(e){toast('تعذّر التحديث: '+e.message,'err')}};
