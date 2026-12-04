@@ -205,6 +205,14 @@ pre.sql{direction:ltr;text-align:left;background:#0c0f21;color:#cfe3ff;padding:1
 
 .scan{margin:14px 0 4px}.scan .list{max-height:220px;overflow:auto}
 .line .av .pos,.line .av .neg{display:inline-block;margin-right:8px}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+@media(max-width:900px){.plans{grid-template-columns:1fr}}
+.plan{position:relative;display:flex;flex-direction:column;gap:12px;padding:22px 20px;border-radius:20px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.plan::before{content:"";position:absolute;inset:0 0 auto 0;height:6px;background:linear-gradient(90deg,var(--c1),var(--c2))}
+.plan h4{margin:6px 0 0;font-size:19px}.plan .pr{font-size:26px;font-weight:800}.plan .pr small{font-size:13px;font-weight:600;color:var(--muted)}
+.plan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;flex:1}
+.plan li{display:flex;gap:9px;align-items:flex-start;line-height:1.6}.plan li::before{content:"✓";flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2))}
+.plan.hot{border-color:var(--c1);box-shadow:0 14px 36px rgba(91,75,255,.22)}.plan .tag{position:absolute;top:16px;left:16px;font-size:12px;font-weight:800;color:#fff;padding:3px 10px;border-radius:99px;background:linear-gradient(135deg,var(--c1),var(--c2))}
 </style>
 </head>
 <body class="out">
@@ -313,17 +321,21 @@ async function loadAll(){
   });
   S.moves.sort((a,b)=>(b.at||'').localeCompare(a.at||''));
 }
+function subBlocked(){if(!planState().locked)return false;toast('انتهى الاشتراك — جدّده لمتابعة الإضافة والتعديل','err');return true}
 async function put(t,o){
+  if(subBlocked())throw new Error('subscription');
   const {id,_c,...data}=o;
   const {error}=await sb.from(t).upsert([{id,data}]);
   if(error){toast('تعذّر الحفظ: '+error.message,'err');throw error}
 }
 async function putMany(t,arr){
   if(!arr.length)return;
+  if(subBlocked())throw new Error('subscription');
   const {error}=await sb.from(t).upsert(arr.map(o=>{const {id,_c,...data}=o;return{id,data}}));
   if(error){toast('تعذّر الحفظ: '+error.message,'err');throw error}
 }
 async function del(t,id){
+  if(subBlocked())throw new Error('subscription');
   const {data,error}=await sb.from(t).delete().eq('id',id).select('id');
   if(error){toast('تعذّر الحذف: '+error.message,'err');throw error}
   if(!data||!data.length){toast('لا تملك صلاحية الحذف (للمدير فقط)','err');throw new Error('denied')}
@@ -378,7 +390,7 @@ async function doAuth(e){
 async function enter(user){
   let prof=null;
   try{const {data}=await sb.from('profiles').select('*').eq('id',user.id);prof=data&&data[0]}catch(e){}
-  ME=prof?{id:user.id,email:prof.email||user.email,name:prof.full_name||user.email,role:prof.role}:{id:user.id,email:user.email,name:(user.user_metadata&&user.user_metadata.full_name)||user.email,role:'user',noProfile:true};
+  ME=prof?{id:user.id,email:prof.email||user.email,name:prof.full_name||user.email,role:prof.role,plan:prof.plan||'none',planExp:prof.plan_expires_at||null}:{id:user.id,email:user.email,name:(user.user_metadata&&user.user_metadata.full_name)||user.email,role:'user',noProfile:true};
   try{await loadAll()}
   catch(e){
     console.error(e);
@@ -398,11 +410,13 @@ function showSetup(){
 
 /* ============ التنقل ============ */
 const TB=[
- ['home','الرئيسية','🏠','#5b4bff'],['dash','لوحة التحكم','📊','#20c997'],['sales','المبيعات','🧾','#12b886'],['sret','مرتجع بيع','↩️','#f06595'],['purch','المشتريات','🛒','#e8590c'],['pret','مرتجع شراء','↪️','#a61e4d'],
- ['cust','العملاء','🧑‍💼','#1c8ef0'],['supp','الموردين','🚚','#7048e8'],['stmt','كشف حساب','📒','#0ca678'],['exp','المصروفات','💸','#e5384f'],['cashbox','الخزينة','💵','#2b8a3e','a'],
- ['emp','الموظفين','👥','#f59f00','a'],['pay','الرواتب','💰','#2f9e44','a'],['prod','الأصناف','📦','#a05bff'],['groups','المجموعات','🗂️','#ae3ec9'],['wh','المخازن','🏬','#ff8a3d'],
- ['stock','الأرصدة','📋','#1c7ed6'],['card','كارت الصنف','🪪','#0b7285'],['op:in','وارد','📥','#12b886'],['op:out','صادر','📤','#e5384f'],['op:transfer','تحويل','🔄','#1c8ef0'],['op:adjust','جرد','📝','#f59f00'],
- ['log','السجل','📜','#7048e8'],['rep','التقارير','📈','#d6336c'],['users','المستخدمون','🔑','#364fc7','a'],['set','الإعدادات','⚙️','#495057']];
+ ['home','الرئيسية','🏠','#5b4bff'],['dash','لوحة التحكم','📊','#20c997'],
+ ['sales','المبيعات','🧾','#12b886'],['sret','مرتجع بيع','↩️','#f06595'],['cust','العملاء','🧑‍💼','#1c8ef0'],['stmt','كشف حساب','📒','#0ca678'],
+ ['purch','المشتريات','🛒','#e8590c'],['pret','مرتجع شراء','↪️','#a61e4d'],['supp','الموردين','🚚','#7048e8'],
+ ['prod','الأصناف','📦','#a05bff'],['groups','المجموعات','🗂️','#ae3ec9'],['wh','المخازن','🏬','#ff8a3d'],['stock','الأرصدة','📋','#1c7ed6'],['card','كارت الصنف','🪪','#0b7285'],
+ ['op:in','وارد','📥','#12b886'],['op:out','صادر','📤','#e5384f'],['op:transfer','تحويل','🔄','#1c8ef0'],['op:adjust','جرد','📝','#f59f00'],['log','السجل','📜','#7048e8'],
+ ['cashbox','الخزينة','💵','#2b8a3e','a'],['exp','المصروفات','💸','#e5384f'],['emp','الموظفين','👥','#f59f00','a'],['pay','الرواتب','💰','#2f9e44','a'],
+ ['rep','التقارير','📈','#d6336c'],['users','المستخدمون','🔑','#364fc7','a'],['set','الإعدادات','⚙️','#495057']];
 const NAV={home:['الرئيسية',()=>vHome()],dash:['لوحة التحكم',()=>vDash()],sales:['فواتير المبيعات',()=>vInvoices('s')],purch:['فواتير المشتريات',()=>vInvoices('p')],
  cust:['العملاء',()=>vParties('c')],supp:['الموردين',()=>vParties('s')],stmt:['كشف حساب',()=>vStmt()],exp:['المصروفات',()=>vExp()],
  emp:['بيانات الموظفين',()=>vEmp(),1],pay:['الرواتب',()=>vPay(),1],prod:['الأصناف',()=>vProd()],wh:['المخازن',()=>vWh()],stock:['أرصدة المخازن',()=>vStock()],
@@ -428,6 +442,8 @@ function go(){
   const v=$('#view');v.className=key==='home'?'home':'page';
   v.style.animation='none';void v.offsetWidth;v.style.animation='';
   try{n[1]()}catch(e){console.error(e);v.innerHTML='<div class="card empty">حدث خطأ في عرض الشاشة: '+esc(e.message)+'</div>'}
+  const st=planState();
+  if(st.plan&&!st.active&&key!=='set')v.insertAdjacentHTML('afterbegin',`<div class="card no-print" style="margin-bottom:14px;border-color:${st.locked?'var(--bad)':'var(--warn)'}">${st.locked?'🔒 انتهى اشتراكك <b>'+st.plan.name+'</b>. الإضافة والتعديل متوقفان ويمكنك القراءة والطباعة. ':'⚠️ انتهى اشتراكك <b>'+st.plan.name+'</b>، تتبقى '+st.left+' أيام قبل إيقاف الإضافة والتعديل. '}<button class="btn sm" onclick="location.hash='#set'">تجديد الاشتراك</button></div>`);
   window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',go);
@@ -436,15 +452,14 @@ window.addEventListener('hashchange',go);
 function vHome(){
   const low=lowList().length,H=h=>`location.hash='#${h}'`;
   const T=(ic,l,c,fn,badge)=>`<button class="tile" style="--c1:${c[0]};--c2:${c[1]}" onclick="${fn}"><em>${ic}</em><b>${l}</b>${badge?`<u>${badge}</u>`:''}</button>`;
+  const ad=isAdmin();
   const tiles=[
-   T('🧾','فاتورة بيع',['#3ccf86','#12a05a'],"invForm('s')"),T('🛒','فاتورة شراء',['#ffaa5c','#e8590c'],"invForm('p')"),T('💸','تسجيل مصروف',['#f58aa0','#e5384f'],'expForm()'),T('💵','قبض / سداد دفعة',['#5db6ff','#1c7ed6'],'payForm()'),T('📒','كشف حساب',['#3ddbb0','#0ca678'],H('stmt')),
-   T('📄','المبيعات',['#4fe0b6','#0ca678'],H('sales')),T('📑','المشتريات',['#ffb765','#d9480f'],H('purch')),T('🧑‍💼','العملاء',['#74c0fc','#1971c2'],H('cust')),T('🚚','الموردين',['#b197fc','#6741d9'],H('supp')),T('💸','المصروفات',['#ff8787','#c92a2a'],H('exp')),
-   ...(isAdmin()?[T('👥','الموظفين',['#ffd43b','#f08c00'],H('emp')),T('💰','الرواتب',['#8ce99a','#2f9e44'],H('pay'))]:[]),
-   T('📦','الأصناف',['#b07bff','#7048e8'],H('prod')),T('🏬','المخازن',['#ffaa5c','#f06a24'],H('wh')),T('📋','أرصدة المخازن',['#4aa8f5','#1971c2'],H('stock')),
+   T('🧾','فاتورة بيع',['#3ccf86','#12a05a'],"invForm('s')"),T('📄','المبيعات',['#4fe0b6','#0ca678'],H('sales')),T('↩️','مرتجع مبيعات',['#faa2c1','#d6336c'],H('sret')),T('🧑‍💼','العملاء',['#74c0fc','#1971c2'],H('cust')),T('📒','كشف حساب',['#3ddbb0','#0ca678'],H('stmt')),
+   T('🛒','فاتورة شراء',['#ffaa5c','#e8590c'],"invForm('p')"),T('📑','المشتريات',['#ffb765','#d9480f'],H('purch')),T('↪️','مرتجع مشتريات',['#f783ac','#a61e4d'],H('pret')),T('🚚','الموردين',['#b197fc','#6741d9'],H('supp')),T('💵','قبض / سداد دفعة',['#5db6ff','#1c7ed6'],'payForm()'),
+   T('📦','الأصناف',['#b07bff','#7048e8'],H('prod')),T('🗂️','المجموعات',['#da77f2','#9c36b5'],H('groups')),T('🏬','المخازن',['#ffaa5c','#f06a24'],H('wh')),T('📋','أرصدة المخازن',['#4aa8f5','#1971c2'],H('stock')),T('🪪','كارت الصنف',['#66d9e8','#0b7285'],H('card')),
    T('📥','وارد',['#3ccf86','#12a05a'],"goOp('in')"),T('📤','صادر',['#f58aa0','#e5384f'],"goOp('out')"),T('🔄','تحويل',['#5db6ff','#1c7ed6'],"goOp('transfer')"),T('📝','جرد وتسوية',['#ffd062','#f08c00'],"goOp('adjust')"),T('📜','سجل الحركات',['#a98bfa','#6741d9'],H('log')),
-   T('📈','التقارير',['#f57fa8','#c2255c'],H('rep')),T('📊','لوحة التحكم',['#3ddbb0','#0ca678'],H('dash')),T('⚠️','النواقص',['#ffb765','#e8590c'],'goLow()',low||''),
-   T('↩️','مرتجع مبيعات',['#faa2c1','#d6336c'],H('sret')),T('↪️','مرتجع مشتريات',['#f783ac','#a61e4d'],H('pret')),...(isAdmin()?[T('💵','الخزينة',['#69db7c','#2b8a3e'],H('cashbox'))]:[]),T('🗂️','المجموعات',['#da77f2','#9c36b5'],H('groups')),T('🪪','كارت الصنف',['#66d9e8','#0b7285'],H('card')),
-   ...(isAdmin()?[T('🔑','المستخدمون',['#91a7ff','#364fc7'],H('users'))]:[]),T('⚙️','الإعدادات',['#adb5bd','#495057'],H('set'))];
+   ...(ad?[T('💵','الخزينة',['#69db7c','#2b8a3e'],H('cashbox'))]:[]),T('💸','تسجيل مصروف',['#f58aa0','#e5384f'],'expForm()'),T('💸','المصروفات',['#ff8787','#c92a2a'],H('exp')),...(ad?[T('👥','الموظفين',['#ffd43b','#f08c00'],H('emp')),T('💰','الرواتب',['#8ce99a','#2f9e44'],H('pay'))]:[]),
+   T('📈','التقارير',['#f57fa8','#c2255c'],H('rep')),T('📊','لوحة التحكم',['#3ddbb0','#0ca678'],H('dash')),T('⚠️','النواقص',['#ffb765','#e8590c'],'goLow()',low||''),...(ad?[T('🔑','المستخدمون',['#91a7ff','#364fc7'],H('users'))]:[]),T('⚙️','الإعدادات',['#adb5bd','#495057'],H('set'))];
   const shown=isCashier()?[T('🧾','فاتورة بيع',['#3ccf86','#12a05a'],"invForm('s')"),T('💵','قبض من عميل',['#5db6ff','#1c7ed6'],"payForm('c')"),T('📄','المبيعات',['#4fe0b6','#0ca678'],H('sales')),T('↩️','مرتجع مبيعات',['#faa2c1','#d6336c'],H('sret')),T('🧑‍💼','العملاء',['#74c0fc','#1971c2'],H('cust')),T('📒','كشف حساب',['#3ddbb0','#0ca678'],H('stmt')),T('📋','أرصدة المخازن',['#4aa8f5','#1971c2'],H('stock')),T('🪪','كارت الصنف',['#66d9e8','#0b7285'],H('card')),T('⚠️','النواقص',['#ffb765','#e8590c'],'goLow()',low||''),T('⚙️','الإعدادات',['#adb5bd','#495057'],H('set'))]:tiles;
   const rows=[];for(let i=0;i<shown.length;i+=5)rows.push(`<div class="trow">${shown.slice(i,i+5).join('')}</div>`);
   $('#view').innerHTML=`<div class="glass">${rows.join('')}</div>`;
@@ -938,8 +953,43 @@ function vRep(){
 }
 
 /* ============ الإعدادات ============ */
+/* أسعار الاشتراك الشهري (جنيه) */
+const PLAN_PRICES={review:1500,pro:3500,ultra:6000};
+/* رقم محفظة اتصالات كاش المستلمة للاشتراكات */
+const PAY_WALLET='01141056548';
+const PLANS=[
+ {id:'review',name:'Business Review',c:['#4aa8f5','#1971c2'],f:['مساحة 50 جيجا بايت','دعم فني متميز 24 ساعة','تحديث سنوي']},
+ {id:'pro',name:'Business Pro',c:['#a98bfa','#6741d9'],hot:1,f:['مساحة 100 جيجا','دعم فني متميز 24 ساعة','تحديث كل 3 شهور فوري','خصم 50٪ على أعمال الصيانة']},
+ {id:'ultra',name:'Business Ultra',c:['#ffb765','#e8590c'],f:['مساحة 200 جيجا','دعم فني متميز 24 ساعة','تحديث شهري فوري','أعمال الصيانة مجاناً']}];
+/* حالة اشتراك المستخدم الحالي: تُحدَّد من قاعدة البيانات فقط (profiles.plan و profiles.plan_expires_at) */
+function planState(){
+  const id=(ME&&ME.plan)||'none',exp=ME&&ME.planExp?new Date(ME.planExp):null,plan=PLANS.find(x=>x.id===id);
+  if(!plan)return{id:'none',plan:null,active:false};
+  const days=exp?Math.ceil((exp-Date.now())/864e5):null;
+  const GRACE=7;  /* أيام السماح بعد الانتهاء قبل قفل الإضافة والتعديل */
+  return{id,plan,exp,days,active:!exp||days>=0,locked:!!exp&&days<-GRACE,left:exp?GRACE+days:null};
+}
+function plansHTML(){
+  const st=planState();
+  const banner=st.plan?(st.active?`<div class="hint" style="color:var(--text);margin-bottom:14px">✅ اشتراكك الحالي: <b>${st.plan.name}</b>${st.exp?` — ينتهي ${dd(st.exp.toLocaleDateString('en-CA'))} (${st.days>0?'باقي '+st.days+' يوماً':'ينتهي اليوم'})`:' — بدون تاريخ انتهاء'}</div>`:`<div class="hint" style="color:var(--text);margin-bottom:14px">⚠️ انتهى اشتراكك <b>${st.plan.name}</b> بتاريخ ${dd(st.exp.toLocaleDateString('en-CA'))}. ${st.locked?'الإضافة والتعديل متوقفان الآن.':'تتبقى '+st.left+' أيام قبل إيقاف الإضافة والتعديل.'} جدّده لاستمرار المميزات.</div>`):'<div class="hint" style="color:var(--text);margin-bottom:14px">لا يوجد اشتراك مفعّل على حسابك. اختر خطة للبدء.</div>';
+  return `<div class="card" style="grid-column:1/-1"><h3>💳 الاشتراك الشهري للبرنامج</h3>${banner}<div class="plans">${PLANS.map(p=>{const pr=PLAN_PRICES[p.id];const cur=st.id===p.id&&st.active;return `<div class="plan${p.hot||cur?' hot':''}" style="--c1:${p.c[0]};--c2:${p.c[1]}">${cur?'<span class="tag">خطتك الحالية</span>':p.hot?'<span class="tag">الأكثر طلباً</span>':''}<h4>${p.name}</h4><div class="pr">${pr?num(pr)+' <small>'+esc(pref.cur)+' / شهرياً</small>':'<small>السعر يُحدد لاحقاً</small>'}</div><ul>${p.f.map(x=>`<li>${x}</li>`).join('')}</ul><button class="btn" onclick="subscribe('${p.id}')">${cur?'تجديد الاشتراك':st.plan&&st.active?'الترقية لهذه الخطة':'اشترك الآن'}</button></div>`}).join('')}</div></div>`;
+}
+/* الدفع عبر اتصالات كاش: تحويل إلى المحفظة ثم إرسال بيانات التحويل للتأكيد عبر واتساب */
+function subscribe(id){
+  const p=PLANS.find(x=>x.id===id),pr=PLAN_PRICES[id];
+  modal('💳 الاشتراك في '+p.name,`<div class="tot"><div><small>المبلغ الشهري</small><b>${num(pr)} ج.م</b></div><div><small>طريقة الدفع</small><b>اتصالات كاش</b></div></div>
+  <ol style="line-height:2;margin:12px 0;padding-inline-start:20px"><li>حوّل <b>${num(pr)} جنيه</b> من محفظتك على اتصالات كاش إلى الرقم:<br><b dir="ltr" style="font-size:20px">${PAY_WALLET}</b> <button class="btn ghost sm" type="button" id="sp_copy">نسخ الرقم</button></li><li>اكتب رقم محفظتك التي حوّلت منها ورقم العملية.</li><li>اضغط «تأكيد الدفع» لإرسال البيانات عبر واتساب، وسيُفعّل اشتراكك بعد مراجعة التحويل.</li></ol>
+  <div class="grid2"><label>رقم محفظتك<input class="in" id="sp_from" dir="ltr" inputmode="tel" placeholder="01XXXXXXXXX"></label><label>رقم العملية<input class="in" id="sp_ref" dir="ltr" placeholder="من رسالة التأكيد"></label></div>`,{ok:'تأكيد الدفع عبر واتساب',onOk:()=>{
+    const from=normCode($('#sp_from').value).replace(/\D/g,''),ref=$('#sp_ref').value.trim();
+    if(!/^01\d{9}$/.test(from)){toast('اكتب رقم محفظة صحيح من 11 رقماً','err');return false}
+    if(!ref){toast('اكتب رقم العملية','err');return false}
+    const msg=`طلب اشتراك شهري\nالحساب: ${p.name}\nالمبلغ: ${pr} جنيه\nالمحفظة المحوِّل منها: ${from}\nرقم العملية: ${ref}\nالاسم: ${ME.name}${ME.email?'\nالبريد: '+ME.email:''}`;
+    window.open('https://wa.me/2'+PAY_WALLET+'?text='+encodeURIComponent(msg),'_blank');toast('تم تجهيز رسالة التأكيد');}});
+  $('#sp_copy').onclick=()=>navigator.clipboard.writeText(PAY_WALLET).then(()=>toast('تم نسخ الرقم')).catch(()=>toast('انسخ الرقم يدوياً','err'));
+}
 function vSet(){
   $('#view').innerHTML=`<div class="sgrid">
+  ${plansHTML()}
   <div class="card"><h3>👤 حسابي</h3><p><b>${esc(ME.name)}</b><br><small style="color:var(--muted)" dir="ltr">${esc(ME.email||'')}</small></p><p style="margin-top:8px"><span class="badge ${isAdmin()?'b-pur':'b-info'}">${isAdmin()?'مدير النظام':roleName()}</span></p><label style="margin-top:12px">كلمة مرور جديدة<input class="in" type="password" id="np" minlength="6" dir="ltr"></label><div class="srow"><button class="btn" id="chp">تغيير كلمة المرور</button><button class="btn red" onclick="doExit()">تسجيل الخروج</button></div></div>
   <div class="card"><h3>⚙️ عام</h3><label>العملة<input class="in" id="cur" value="${esc(pref.cur)}"></label><div class="srow"><button class="btn" id="svc">حفظ</button><button class="btn ghost" onclick="toggleTheme();go()">تبديل الوضع الليلي 🌙</button></div></div>
   <div class="card"><h3>☁️ قاعدة البيانات</h3><p class="hint">المشروع: <span dir="ltr">${SUPA_URL.replace('https://','')}</span><br>كل البيانات محفوظة في Supabase ومشتركة بين جميع المستخدمين.</p><div class="srow"><button class="btn ghost" id="rl">🔄 إعادة تحميل البيانات</button>${isAdmin()?'<button class="btn ghost" id="bk">💾 نسخة احتياطية</button><button class="btn ghost" onclick="restorePick()">♻️ استعادة نسخة</button>':''}</div></div></div>`;
