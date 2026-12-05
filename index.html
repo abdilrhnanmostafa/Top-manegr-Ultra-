@@ -213,6 +213,27 @@ pre.sql{direction:ltr;text-align:left;background:#0c0f21;color:#cfe3ff;padding:1
 .plan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;flex:1}
 .plan li{display:flex;gap:9px;align-items:flex-start;line-height:1.6}.plan li::before{content:"✓";flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2))}
 .plan.hot{border-color:var(--c1);box-shadow:0 14px 36px rgba(91,75,255,.22)}.plan .tag{position:absolute;top:16px;left:16px;font-size:12px;font-weight:800;color:#fff;padding:3px 10px;border-radius:99px;background:linear-gradient(135deg,var(--c1),var(--c2))}
+
+/* الموظف المساعد */
+.asw{max-width:980px;margin:0 auto}.asc{padding:0;overflow:hidden}
+.ash{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--line);background:linear-gradient(135deg,color-mix(in srgb,var(--p) 14%,var(--card)),var(--card));flex-wrap:wrap}
+.ash b{font-size:17px;display:block}.ash small{color:var(--muted)}
+.asav{width:50px;height:50px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:linear-gradient(135deg,var(--p),var(--p2));box-shadow:0 6px 18px rgba(91,75,255,.4)}
+.astg{margin-right:auto;display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px}.astg label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.aslog{height:min(52vh,460px);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.asm{display:flex}.asm>div{max-width:82%;padding:11px 16px;border-radius:18px;line-height:1.8;font-size:15px;white-space:pre-wrap}
+.asm.a>div{background:var(--card);border:1px solid var(--line);border-bottom-right-radius:6px;box-shadow:var(--sh)}
+.asm.u{justify-content:flex-end}.asm.u>div{background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;border-bottom-left-radius:6px}
+.asdots{display:flex;gap:5px;padding:6px 4px}.asdots i{width:8px;height:8px;border-radius:50%;background:var(--muted);animation:asd 1s infinite}.asdots i:nth-child(2){animation-delay:.15s}.asdots i:nth-child(3){animation-delay:.3s}
+@keyframes asd{50%{transform:translateY(-6px);opacity:.4}}
+.asint{min-height:28px;padding:4px 22px;color:var(--p);font-weight:700;text-align:center}
+.asbar{display:flex;gap:14px;align-items:center;padding:6px 20px 14px}
+.asmic{flex:none;width:76px;height:76px;border-radius:50%;border:0;cursor:pointer;font-size:32px;color:#fff;background:linear-gradient(135deg,var(--p),var(--p2));box-shadow:0 10px 26px rgba(91,75,255,.45);transition:.2s}
+.asmic:hover{transform:scale(1.06)}.asmic.on{background:linear-gradient(135deg,#f03e5a,#ff8787);animation:asp 1.2s infinite}
+@keyframes asp{0%{box-shadow:0 0 0 0 rgba(240,62,90,.55)}100%{box-shadow:0 0 0 26px rgba(240,62,90,0)}}
+.asform{flex:1;display:flex;gap:10px}
+.aschips{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 6px}.aschip{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:99px;padding:7px 14px;cursor:pointer;font:inherit;font-size:13px;transition:.2s}.aschip:hover{border-color:var(--p);color:var(--p)}
+.asc .hint{padding:0 20px 14px}
 </style>
 </head>
 <body class="out">
@@ -416,14 +437,14 @@ const TB=[
  ['prod','الأصناف','📦','#a05bff'],['groups','المجموعات','🗂️','#ae3ec9'],['wh','المخازن','🏬','#ff8a3d'],['stock','الأرصدة','📋','#1c7ed6'],['card','كارت الصنف','🪪','#0b7285'],
  ['op:in','وارد','📥','#12b886'],['op:out','صادر','📤','#e5384f'],['op:transfer','تحويل','🔄','#1c8ef0'],['op:adjust','جرد','📝','#f59f00'],['log','السجل','📜','#7048e8'],
  ['cashbox','الخزينة','💵','#2b8a3e','a'],['exp','المصروفات','💸','#e5384f'],['emp','الموظفين','👥','#f59f00','a'],['pay','الرواتب','💰','#2f9e44','a'],
- ['rep','التقارير','📈','#d6336c'],['users','المستخدمون','🔑','#364fc7','a'],['set','الإعدادات','⚙️','#495057']];
+ ['rep','التقارير','📈','#d6336c'],['users','المستخدمون','🔑','#364fc7','a'],['asst','الموظف المساعد','🤖','#7c3aed'],['set','الإعدادات','⚙️','#495057']];
 const NAV={home:['الرئيسية',()=>vHome()],dash:['لوحة التحكم',()=>vDash()],sales:['فواتير المبيعات',()=>vInvoices('s')],purch:['فواتير المشتريات',()=>vInvoices('p')],
  cust:['العملاء',()=>vParties('c')],supp:['الموردين',()=>vParties('s')],stmt:['كشف حساب',()=>vStmt()],exp:['المصروفات',()=>vExp()],
  emp:['بيانات الموظفين',()=>vEmp(),1],pay:['الرواتب',()=>vPay(),1],prod:['الأصناف',()=>vProd()],wh:['المخازن',()=>vWh()],stock:['أرصدة المخازن',()=>vStock()],
  sret:['مرتجعات المبيعات',()=>vReturns('s')],pret:['مرتجعات المشتريات',()=>vReturns('p')],cashbox:['حركة الخزينة',()=>vCash(),1],groups:['مجموعات الأصناف',()=>vGroups()],card:['كارت الصنف (حركة الصنف)',()=>vCard()],
- ops:['العمليات',()=>vOps()],log:['سجل الحركات',()=>vLog()],rep:['التقارير',()=>vRep()],users:['المستخدمون والصلاحيات',()=>vUsers(),1],set:['الإعدادات',()=>vSet()]};
+ ops:['العمليات',()=>vOps()],log:['سجل الحركات',()=>vLog()],rep:['التقارير',()=>vRep()],users:['المستخدمون والصلاحيات',()=>vUsers(),1],set:['الإعدادات',()=>vSet()],asst:['الموظف المساعد',()=>vAsst()]};
 let curKey='home';
-const CASHIER=['home','sales','sret','cust','stmt','stock','card','set'];
+const CASHIER=['home','sales','sret','cust','stmt','stock','card','set','asst'];
 const can=k=>!isCashier()||CASHIER.includes(k);
 function goOp(t){op.type=t;if(location.hash==='#ops')go();else location.hash='#ops'}
 function goLow(){F.low=true;F.stockWh='';if(location.hash==='#stock')go();else location.hash='#stock'}
@@ -459,8 +480,8 @@ function vHome(){
    T('📦','الأصناف',['#b07bff','#7048e8'],H('prod')),T('🗂️','المجموعات',['#da77f2','#9c36b5'],H('groups')),T('🏬','المخازن',['#ffaa5c','#f06a24'],H('wh')),T('📋','أرصدة المخازن',['#4aa8f5','#1971c2'],H('stock')),T('🪪','كارت الصنف',['#66d9e8','#0b7285'],H('card')),
    T('📥','وارد',['#3ccf86','#12a05a'],"goOp('in')"),T('📤','صادر',['#f58aa0','#e5384f'],"goOp('out')"),T('🔄','تحويل',['#5db6ff','#1c7ed6'],"goOp('transfer')"),T('📝','جرد وتسوية',['#ffd062','#f08c00'],"goOp('adjust')"),T('📜','سجل الحركات',['#a98bfa','#6741d9'],H('log')),
    ...(ad?[T('💵','الخزينة',['#69db7c','#2b8a3e'],H('cashbox'))]:[]),T('💸','تسجيل مصروف',['#f58aa0','#e5384f'],'expForm()'),T('💸','المصروفات',['#ff8787','#c92a2a'],H('exp')),...(ad?[T('👥','الموظفين',['#ffd43b','#f08c00'],H('emp')),T('💰','الرواتب',['#8ce99a','#2f9e44'],H('pay'))]:[]),
-   T('📈','التقارير',['#f57fa8','#c2255c'],H('rep')),T('📊','لوحة التحكم',['#3ddbb0','#0ca678'],H('dash')),T('⚠️','النواقص',['#ffb765','#e8590c'],'goLow()',low||''),...(ad?[T('🔑','المستخدمون',['#91a7ff','#364fc7'],H('users'))]:[]),T('⚙️','الإعدادات',['#adb5bd','#495057'],H('set'))];
-  const shown=isCashier()?[T('🧾','فاتورة بيع',['#3ccf86','#12a05a'],"invForm('s')"),T('💵','قبض من عميل',['#5db6ff','#1c7ed6'],"payForm('c')"),T('📄','المبيعات',['#4fe0b6','#0ca678'],H('sales')),T('↩️','مرتجع مبيعات',['#faa2c1','#d6336c'],H('sret')),T('🧑‍💼','العملاء',['#74c0fc','#1971c2'],H('cust')),T('📒','كشف حساب',['#3ddbb0','#0ca678'],H('stmt')),T('📋','أرصدة المخازن',['#4aa8f5','#1971c2'],H('stock')),T('🪪','كارت الصنف',['#66d9e8','#0b7285'],H('card')),T('⚠️','النواقص',['#ffb765','#e8590c'],'goLow()',low||''),T('⚙️','الإعدادات',['#adb5bd','#495057'],H('set'))]:tiles;
+   T('📈','التقارير',['#f57fa8','#c2255c'],H('rep')),T('📊','لوحة التحكم',['#3ddbb0','#0ca678'],H('dash')),T('⚠️','النواقص',['#ffb765','#e8590c'],'goLow()',low||''),...(ad?[T('🔑','المستخدمون',['#91a7ff','#364fc7'],H('users'))]:[]),T('⚙️','الإعدادات',['#adb5bd','#495057'],H('set')),T('🤖','الموظف المساعد',['#9775fa','#7c3aed'],H('asst'))];
+  const shown=isCashier()?[T('🧾','فاتورة بيع',['#3ccf86','#12a05a'],"invForm('s')"),T('💵','قبض من عميل',['#5db6ff','#1c7ed6'],"payForm('c')"),T('📄','المبيعات',['#4fe0b6','#0ca678'],H('sales')),T('↩️','مرتجع مبيعات',['#faa2c1','#d6336c'],H('sret')),T('🧑‍💼','العملاء',['#74c0fc','#1971c2'],H('cust')),T('📒','كشف حساب',['#3ddbb0','#0ca678'],H('stmt')),T('📋','أرصدة المخازن',['#4aa8f5','#1971c2'],H('stock')),T('🪪','كارت الصنف',['#66d9e8','#0b7285'],H('card')),T('⚠️','النواقص',['#ffb765','#e8590c'],'goLow()',low||''),T('⚙️','الإعدادات',['#adb5bd','#495057'],H('set')),T('🤖','الموظف المساعد',['#9775fa','#7c3aed'],H('asst'))]:tiles;
   const rows=[];for(let i=0;i<shown.length;i+=5)rows.push(`<div class="trow">${shown.slice(i,i+5).join('')}</div>`);
   $('#view').innerHTML=`<div class="glass">${rows.join('')}</div>`;
 }
@@ -1270,6 +1291,468 @@ function restorePick(){
     },'استعادة');
   };
   f.click();
+}
+
+/* ============ الموظف المساعد (تحكم صوتي) ============ */
+const ASS={log:[],voice:true,loop:false,listening:false,speaking:false,pending:null,interim:'',seq:0,lastToast:null,rec:null,busy:false,undo:null};
+const SpeechRec=window.SpeechRecognition||window.webkitSpeechRecognition;
+const asleep=ms=>new Promise(r=>setTimeout(r,ms));
+(function(){const _t=toast;window.toast=function(m,t){ASS.lastToast={m:String(m).replace(/\s*✔/g,''),err:t==='err'};ASS.seq++;return _t.apply(this,arguments)}})();
+
+/* ---------- تجهيز النص العربي ---------- */
+const NUMW={صفر:0,واحد:1,واحده:1,اتنين:2,اثنين:2,اثنان:2,تنين:2,تلاته:3,ثلاثه:3,تلات:3,ثلاث:3,اربعه:4,اربع:4,خمسه:5,خمس:5,سته:6,ست:6,سبعه:7,سبع:7,تمانيه:8,ثمانيه:8,تمان:8,ثمان:8,تسعه:9,تسع:9,عشره:10,عشر:10,حداشر:11,احداشر:11,اتناشر:12,اثناعشر:12,تلتاشر:13,تلاتاشر:13,اربعتاشر:14,خمستاشر:15,ستاشر:16,سبعتاشر:17,تمنتاشر:18,تسعتاشر:19,عشرين:20,ثلاثين:30,تلاتين:30,اربعين:40,خمسين:50,ستين:60,سبعين:70,ثمانين:80,تمانين:80,تسعين:90,ميه:100,مايه:100,مئه:100,ميتين:200,مئتين:200,مائتين:200,ميتان:200,تلتميه:300,ثلاثميه:300,تلتمايه:300,ربعميه:400,اربعميه:400,خمسميه:500,خمسمايه:500,ستميه:600,سبعميه:700,تمنميه:800,تسعميه:900};
+const AD='٠١٢٣٤٥٦٧٨٩',PD='۰۱۲۳۴۵۶۷۸۹';
+const aletters=s=>s.replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').toLowerCase();
+function aclean(s){
+  s=String(s||'').replace(/[ً-ٰٟـ]/g,'').replace(/[٠-٩]/g,d=>AD.indexOf(d)).replace(/[۰-۹]/g,d=>PD.indexOf(d));
+  s=s.replace(/(\d)[,٬](\d{3})/g,'$1$2').replace(/(\d)[٫](\d)/g,'$1.$2').replace(/[،,؛;؟?!:"'()\[\]]/g,' ').replace(/(?<!\d)\.|\.(?!\d)/g,' ');
+  s=s.replace(/(^|\s)و(?=\d)/g,'$1');const t=s.split(/\s+/).filter(Boolean),out=[];
+  for(let i=0;i<t.length;i++){
+    const w=aletters(t[i]);
+    if(w==='الف'||w==='الفين'||w==='الاف'||(w in NUMW)){
+      let cur=0,tot=0,any=false,j=i;
+      for(;j<t.length;j++){
+        let x=aletters(t[j]);
+        if(x==='و'&&j+1<t.length&&(aletters(t[j+1]) in NUMW||/^(الف|الفين|الاف)$/.test(aletters(t[j+1])))){continue}
+        if(x.startsWith('و')&&x.length>2&&(x.slice(1) in NUMW)&&any)x=x.slice(1);
+        if(x==='الفين'){tot+=2000;any=true;continue}
+        if(x==='الف'||x==='الاف'){tot+=(cur||1)*1000;cur=0;any=true;continue}
+        if(x in NUMW){cur+=NUMW[x];any=true;continue}
+        break;
+      }
+      out.push(String(tot+cur));i=j-1;
+    }else out.push(t[i]);
+  }
+  return out;
+}
+const STOPW=new Set(['كجم','كيلو','جم','جرام','لتر','مل','قطعه','علبه','كيس','كرتونه','كرتون','عبوه','حبه','وحده','من','في','ال','و','ب','ل','عن','علي','الي','مع']);
+const UNITW=new Set(['كيس','علبه','كرتونه','كرتون','عبوه','حبه','قطعه','وحده','كيلو','لتر','عدد','زجاجه','باكو','دستة','دسته','طن']);
+const stemW=t=>{t=aletters(t);return t.replace(/^(وال|بال|لل|ال|و|ب|ل)(?=.{2,})/,'')};
+const sameW=(a,b)=>{a=stemW(a);b=stemW(b);if(!a||!b)return false;if(a===b)return true;const m=Math.min(a.length,b.length);return m>=3&&(a.startsWith(b)||b.startsWith(a))};
+const isNum=t=>/^\d+(\.\d+)?$/.test(t||'');
+function ntoks(name){const t=aclean(name).map(aletters).filter(x=>x&&!STOPW.has(x)&&!isNum(x));return t.length?t:aclean(name).map(aletters)}
+
+/* مطابقة الكيانات (أصناف/عملاء/موردين/مخازن) داخل الجملة */
+function matchEnt(list,toks,used){
+  const res=[];
+  list.forEach(e=>{
+    const nt=ntoks(e.name||'');if(!nt.length)return;
+    let best=null;
+    for(let i=0;i<toks.length;i++){
+      if(used.has(i))continue;
+      let m=0,pos=[],ml=0;const seen=new Set();
+      for(let j=i;j<Math.min(toks.length,i+nt.length+2);j++){
+        if(used.has(j))continue;
+        nt.forEach((x,k)=>{if(!seen.has(k)&&sameW(toks[j],x)){seen.add(k);m++;pos.push(j);ml=Math.max(ml,x.length)}});
+      }
+      if(m){const sc=m/nt.length;if(!best||sc>best.sc||(sc===best.sc&&pos.length>best.pos.length))best={e,sc,pos,n:nt.length,ml}}
+    }
+    if(best&&(best.sc>=0.5||best.ml>=3))res.push(best);
+  });
+  res.sort((a,b)=>b.sc-a.sc||b.n-a.n);
+  return res;
+}
+/* يرجع {ok:كيان} أو {amb:[..]} أو null */
+function pickEnt(list,toks,used,mark=true){
+  const r=matchEnt(list,toks,used);if(!r.length)return null;
+  const top=r.filter(x=>x.sc===r[0].sc&&x.n===r[0].n);
+  const uniq=[...new Map(top.map(x=>[x.e.id,x])).values()];
+  if(uniq.length>1)return{amb:uniq.map(x=>x.e)};
+  if(mark)r[0].pos.forEach(p=>used.add(p));
+  return{ok:r[0].e,pos:r[0].pos};
+}
+const numAfter=(toks,kw,used)=>{for(let i=0;i<toks.length-1;i++){if(kw.some(k=>sameExact(toks[i],k))){for(let j=i+1;j<Math.min(toks.length,i+4);j++){if(isNum(toks[j])){used&&used.add(j);return +toks[j]}}}}return null};
+const sameExact=(a,b)=>aletters(a)===b||stemW(a)===b;
+const joinDigits=(toks,from)=>{let s='';for(let j=from;j<toks.length;j++){if(/^\d+$/.test(toks[j]))s+=toks[j];else if(s)break}return s};
+
+/* ---------- الصلاحيات ---------- */
+function asAllow(key){
+  if(!ME){say('سجّل الدخول أولاً');return false}
+  if(key==='cashbox'&&!isAdmin()){say('الخزينة للمدير فقط.');return false}
+  if(key==='admin'&&!isAdmin()){say('هذه العملية للمدير فقط.');return false}
+  if(key!=='cashbox'&&key!=='admin'&&!can(key)){say('هذه العملية ليست ضمن صلاحيات الكاشير.');return false}
+  return true;
+}
+const asDone=(m,tag)=>say(m,tag);
+
+/* ---------- كتابة في الفورمات ---------- */
+const setv=(sel,v)=>{const e=$(sel);if(!e)return false;e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true};
+async function asSubmit(){
+  const s0=ASS.seq;const b=document.getElementById('mok');if(!b)return{ok:false,msg:'تعذّر فتح النموذج'};
+  await asleep(500);b.click();
+  for(let i=0;i<70&&ASS.seq===s0;i++)await asleep(100);
+  await asleep(250);
+  const t=ASS.lastToast||{},ok=ASS.seq!==s0&&!t.err;
+  if(!ok&&document.querySelector('#modal .mdl'))closeM();
+  return{ok,msg:t.m||''};
+}
+
+/* ---------- نتائج وأدوات عامة ---------- */
+const jn=n=>num(n)+' جنيه';
+const ordinal=t=>{t=aletters(t);if(/^(الاول|الاولي|اول|1|واحد)$/.test(t))return 0;if(/^(الثاني|التاني|ثاني|تاني|2|اثنين)$/.test(t))return 1;if(/^(الثالث|التالت|ثالث|تالت|3)$/.test(t))return 2;return -1};
+function ask2(question,text,cands){ASS.pending={text,cands:(cands||[]).map(c=>c.name)};say(question)}
+const ncl=t=>aclean(t).map(aletters).join(' ');
+function agreeWords(t){return /^(نعم|ايوه|ايوا|اه|تمام|اكيد|موافق|اوكي|ok|yes|ايو|طبعا|نفذ|اكد|تاكيد|ايوه نفذ|نعم نفذ|نعم احذف|نعم الغ|نعم الغي|احذف|الغي)$/.test(ncl(t))}
+function denyWords(t){return /^(لا|لا شكرا|مش عايز|متعملش|ماتعملش|خلاص|وقف|ارجع|تراجع|cancel|no|لا تحذف|لا تلغي)$/.test(ncl(t))}
+
+/* ---------- المحرك الرئيسي ---------- */
+async function asHandle(raw){
+  raw=String(raw||'').trim();if(!raw)return;
+  ASS.log.push({r:'u',t:raw});asDraw();
+  if(ASS.busy)return;ASS.busy=true;
+  try{
+    let text=raw;
+    if(ASS.pending){
+      const P=ASS.pending;
+      if(P.confirm){
+        ASS.pending=null;
+        if(agreeWords(raw)){await P.confirm()}else{closeM();say('تمام، لم أنفّذ شيئاً.')}
+        return;
+      }
+      ASS.pending=null;
+      if(denyWords(raw)){say('تمام، تم الإلغاء.');return}
+      const o=ordinal(raw);
+      if(P.cands&&o>=0&&P.cands[o])text=P.text+' '+P.cands[o];
+      else text=P.text+' '+raw;
+    }
+    await asRoute(text);
+  }catch(e){console.error(e);say('حصل خطأ غير متوقع: '+(e.message||e))}
+  finally{ASS.busy=false;asDraw()}
+}
+
+async function asRoute(text){
+  const toks=aclean(text),nt=toks.map(aletters),n=nt.join(' ');
+  const W=(...a)=>a.some(x=>nt.some(t=>t===x||stemW(t)===x));
+  const re=r=>r.test(n);
+  if(!ME)return say('سجّل الدخول أولاً.');
+
+  if(re(/(مساعده|تقدر تعمل|بتعمل ايه|ماذا تستطيع|ايه الاوامر|الاوامر|ساعدني|عرفني)/))return asHelp();
+  if(re(/^(شكرا|مرسي|تسلم|ممتاز)/))return say('العفو! أنا في الخدمة دائماً.');
+  if(re(/^(مرحبا|اهلا|السلام|صباح|مساء|هاي)/))return say('أهلاً '+(ME.name||'')+'! أنا الموظف المساعد، قل لي ماذا تريد أن أنفّذ.');
+  if(re(/(وضع ليلي|الوضع الليلي|الوضع الداكن|وضع داكن|وضع نهاري|الوضع النهاري)/)){toggleTheme();return say('تم تغيير الوضع.')}
+
+  const qLike=re(/(^| )(كام|كم|اجمالي|مجموع)( |$)/)||re(/(اليوم|النهارده|الشهر)/);
+  const navV=W('افتح','روح','اذهب','ورني','اعرض','فتح','وديني','خدني','اظهر','وريني','عرض','انتقل');
+  const addV=W('اضف','اضافه','انشئ','ضيف','سجل','اعمل','اعملي','اضيف','سجلي','انشاء','سجلت');
+
+  /* حذف / إلغاء */
+  if(W('احذف','امسح','شيل','ازل','الغ','الغي','الغاء','الغيلي')){
+    if(re(/فاتوره/))return asCancelInvoice(nt,n);
+    return asDelete(toks,nt,n);
+  }
+  /* تنقل */
+  if(navV&&!qLike){const r=asNav(toks,nt,n,W,re);if(r!==false)return}
+  /* إضافة صنف */
+  if(addV&&W('صنف','منتج','اصناف')&&!re(/فاتوره/))return asAddProduct(toks,nt);
+  /* مصروف */
+  if(re(/مصروف|مصاريف|مصروفات/)&&(addV||re(/دفعت|صرفت/))&&!re(/(^| )(كام|اجمالي|مجموع|كم)( |$)/))return asAddExpense(toks,nt);
+  /* قبض / سداد */
+  if(W('قبض','قبضت','استلمت','حصلت','تحصيل','حصلنا','اخدت','خدت'))return asPayment('c',toks,nt,text);
+  if(W('سداد','سدد','سددت','ادفع')||(W('دفعت','دفعنا')&&W('مورد')))return asPayment('s',toks,nt,text);
+  /* فواتير */
+  if(!qLike){
+    if(W('بيع','بعت','بيعت','بعنا')||re(/فاتوره بيع/))return asInvoice('s',toks,nt,text);
+    if(W('اشتر','اشتريت','اشتري','شراء','اشترينا')||re(/فاتوره شراء/))return asInvoice('p',toks,nt,text);
+  }
+  /* إضافة مخزن / عميل / مورد */
+  if(addV&&W('مخزن'))return asAddWh(toks,nt);
+  if(addV&&W('عميل'))return asAddParty('c',toks,nt);
+  if(addV&&W('مورد'))return asAddParty('s',toks,nt);
+  /* استعلامات */
+  const q=await asQuery(toks,nt,n,W,re);if(q!==false)return;
+  if(navV){const r=asNav(toks,nt,n,W,re);if(r!==false)return}
+  say('لم أفهم الأمر. جرّب مثلاً: «بيع ٥ سكر للعميل أحمد» أو «كم رصيد الشاي» أو «سجل مصروف إيجار ٦٠٠٠». وقل «مساعدة» لعرض كل الأوامر.');
+}
+
+function asHelp(){
+  say('أستطيع تنفيذ: فواتير البيع والشراء، تسجيل قبض وسداد، إضافة صنف أو مخزن أو عميل أو مورد، تسجيل المصروفات، والحذف بعد تأكيدك. وأجيب عن: مبيعات وأرباح اليوم والشهر، رصيد الخزينة، رصيد أي صنف، مديونية أي عميل، النواقص. وأفتح أي شاشة بقول «افتح ...». كل ما أفعله بصلاحيات حسابك.');
+}
+
+/* ---------- التنقل ---------- */
+const SECT=[['dash',/(لوحه التحكم|الداشبورد|داشبورد|لوحه)/],['stmt',/كشف حساب/],['sret',/مرتجع(ات)? (المبيعات|بيع)/],['pret',/مرتجع(ات)? (المشتريات|شراء)/],['sales',/(المبيعات|فواتير البيع|فواتير المبيعات)/],['purch',/(المشتريات|فواتير الشراء)/],['cust',/العملاء/],['supp',/الموردين/],['prod',/(الاصناف|المنتجات|الاصناف)/],['groups',/المجموعات/],['wh',/المخازن/],['stock',/(الارصده|المخزون|ارصده)/],['card',/كارت الصنف/],['log',/(سجل الحركات|السجل)/],['cashbox',/(الخزينه|الخزنه)/],['exp',/(المصروفات|المصاريف)/],['emp',/الموظفين/],['pay',/الرواتب/],['rep',/(التقارير|التقرير)/],['users',/(المستخدمين|المستخدمون)/],['set',/(الاعدادات|الاشتراك|الباقات|الخطط)/],['home',/(الرئيسيه|الصفحه الرئيسيه|الشاشه الرئيسيه)/]];
+function asNav(toks,nt,n,W,re){
+  if(re(/فاتوره بيع/)){if(!asAllow('sales'))return;invForm('s');return say('فتحت فاتورة بيع جديدة.')}
+  if(re(/فاتوره شراء/)){if(!asAllow('purch'))return;invForm('p');return say('فتحت فاتورة شراء جديدة.')}
+  if(re(/مصروف جديد/)){if(!asAllow('exp'))return;expForm();return say('فتحت نموذج مصروف جديد.')}
+  const wm=n.match(/كشف حساب (?:ال)?(عميل|مورد)?/);
+  if(wm){
+    const type=wm[1]==='مورد'?'s':'c';
+    const used=new Set(),r=pickEnt(type==='c'?S.customers:S.suppliers,nt,used);
+    if(r&&r.ok){if(!asAllow('stmt'))return;goStmt(type,r.ok.id);return say('فتحت كشف حساب '+r.ok.name+'.')}
+  }
+  for(const [k,r] of SECT){if(r.test(n)){
+    if(k==='cashbox'||k==='emp'||k==='pay'||k==='users'){if(!asAllow(k==='cashbox'?'cashbox':'admin'))return}
+    else if(!asAllow(k))return;
+    location.hash='#'+k;const name=NAV[k]?NAV[k][0]:k;say('فتحت '+name+'.');return}}
+  return false;
+}
+
+/* ---------- الاستعلامات ---------- */
+async function asQuery(toks,nt,n,W,re){
+  const today=todayStr(),mon=ym();
+  const period=re(/(اليوم|النهارده|النهاردة)/)?'d':re(/(الشهر|شهر)/)?'m':null;
+  const match=p=>p==='d'?(d=>d===today):(d=>d.startsWith(mon));
+  const mon2=x=>x===mon;
+  if(re(/(ارباح|ربح|صافي الربح|كسبت)/)){
+    if(!asAllow('rep'))return;
+    const p=period||'m';const P=profitOf(match(p),p==='d'?(()=>false):mon2);
+    say(`صافي الربح ${p==='d'?'اليوم':'هذا الشهر'} ${jn(P.profit)}، من مبيعات صافية ${jn(P.net)} ومصروفات ${jn(P.exps+P.sal)}.`);return true}
+  if(re(/(مبيعات|بعنا|بعت كام|اجمالي البيع)/)&&!re(/فاتوره بيع/)){
+    const p=period||'d';const P=profitOf(match(p),()=>false);const c=S.sales.filter(x=>match(p)(x.date||'')).length;
+    say(`مبيعات ${p==='d'?'اليوم':'هذا الشهر'} ${jn(P.net)} من ${c} فاتورة.`);return true}
+  if(re(/(مشتريات)/)&&!re(/فاتوره شراء/)){
+    if(!asAllow('purch'))return;const p=period||'m';const P=profitOf(match(p),()=>false);
+    say(`مشتريات ${p==='d'?'اليوم':'هذا الشهر'} ${jn(P.purch)}.`);return true}
+  if(re(/(كام|اجمالي|مجموع|كم)/)&&re(/(مصروفات|مصاريف)/)){
+    if(!asAllow('exp'))return;const p=period||'m';const t=sumF(S.expenses.filter(x=>match(p)(x.date||'')),x=>x.amt);
+    say(`مصروفات ${p==='d'?'اليوم':'هذا الشهر'} ${jn(t)}.`);return true}
+  if(re(/(رصيد|كام في|كم في|فلوس)/)&&re(/(الخزينه|الخزنه|النقديه)/)){
+    if(!asAllow('cashbox'))return;say('رصيد الخزينة الآن '+jn(cashBal())+'.');return true}
+  if(re(/(نواقص|ناقص|نقص|المنخفضه|منخفض|حد الطلب|خلصت|قربت تخلص|هتخلص)/)){
+    const L=lowList();if(!L.length)return say('لا توجد نواقص، كل الأصناف فوق حد الطلب.'),true;
+    say(`هناك ${L.length} صنف ناقص أو منخفض: `+L.slice(0,5).map(p=>`${p.name} (${num(totQ(p.id))})`).join('، ')+(L.length>5?' والمزيد.':'.'));return true}
+  if(re(/(قيمه|اجمالي|كام) (المخزون|البضاعه)/)||re(/(قيمه المخزون)/)){
+    if(!asAllow('stock'))return;say('قيمة المخزون بسعر التكلفة '+jn(S.warehouses.reduce((a,w)=>a+whVal(w.id),0))+'.');return true}
+  if(re(/(مديونيات|مستحقات|ديون|اجمالي ديون)/)&&re(/(العملاء|عملاء)/)){say('إجمالي المستحق على العملاء '+jn(sumF(S.customers,c=>Math.max(0,bal('c',c.id))))+'.');return true}
+  if(re(/(مديونيات|مستحقات|ديون|اجمالي ديون)/)&&re(/(الموردين|موردين)/)){if(!asAllow('supp'))return;say('إجمالي المستحق للموردين '+jn(sumF(S.suppliers,c=>Math.max(0,bal('s',c.id))))+'.');return true}
+  if(re(/كام (صنف|عميل|مورد|فاتوره|مخزن)/)||re(/عدد (الاصناف|العملاء|الموردين|الفواتير|المخازن)/)){
+    const m=n.match(/(صنف|عميل|مورد|فاتوره|مخزن|الاصناف|العملاء|الموردين|الفواتير|المخازن)/)[1];
+    const map={صنف:[S.products,'صنف'],الاصناف:[S.products,'صنف'],عميل:[S.customers,'عميل'],العملاء:[S.customers,'عميل'],مورد:[S.suppliers,'مورد'],الموردين:[S.suppliers,'مورد'],فاتوره:[S.sales,'فاتورة بيع'],الفواتير:[S.sales,'فاتورة بيع'],مخزن:[S.warehouses,'مخزن'],المخازن:[S.warehouses,'مخزن']}[m];
+    say(`لديك ${map[0].length} ${map[1]}.`);return true}
+  if(re(/اخر فاتوره/)){
+    const kind=re(/شراء/)?'p':'s',l=(kind==='s'?S.sales:S.purchases).slice().sort((a,b)=>(b.at||'').localeCompare(a.at||''))[0];
+    if(!l)return say('لا توجد فواتير بعد.'),true;
+    say(`آخر فاتورة ${kind==='s'?'بيع':'شراء'} رقم ${l.no} بقيمة ${jn(l.total)} للعميل ${l.pn}.`);invView(kind,l.id);return true}
+
+  /* رصيد صنف أو حساب طرف */
+  const askBal=re(/(مديونيه|مديون|عليه|عليها|حساب|رصيد|كام|كم|له|مستحق)/);
+  const used=new Set();
+  const pr=pickEnt(S.products,nt,new Set(),false);
+  const cu=pickEnt(S.customers,nt,new Set(),false),su=pickEnt(S.suppliers,nt,new Set(),false);
+  const wantsParty=re(/(مديونيه|مديون|عليه|عليها|حساب|مستحق|يدين|ديون)/);
+  if(wantsParty&&((cu&&cu.ok)||(su&&su.ok))){
+    if(cu&&cu.ok){const b=bal('c',cu.ok.id);say(`${cu.ok.name} ${b>0?'عليه '+jn(b):b<0?'له عندنا '+jn(-b):'حسابه صفر'}.`);return true}
+    if(su&&su.ok){if(!asAllow('supp'))return;const b=bal('s',su.ok.id);say(`المورد ${su.ok.name} ${b>0?'له عندنا '+jn(b):b<0?'علينا له رصيد مدين '+jn(-b):'حسابه صفر'}.`);return true}
+  }
+  if(askBal&&re(/(رصيد|كميه|متاح|فاضل|موجود|مخزون|كام|كم|عندنا|باقي)/)&&pr){
+    if(pr.amb){ask2('تقصد أي صنف؟ '+pr.amb.slice(0,3).map((p,i)=>(i+1)+') '+p.name).join('، '),toks.join(' '),pr.amb);return true}
+    const p=pr.ok;const per=S.warehouses.map(w=>[w.name,qty(p.id,w.id)]).filter(x=>x[1]);
+    say(`رصيد ${p.name} ${num(totQ(p.id))} ${p.unit||'قطعة'}`+(per.length>1?': '+per.map(x=>x[0]+' '+num(x[1])).join('، '):'')+`. سعر البيع ${num(p.price)}.`);return true}
+  if(askBal&&re(/(رصيد|حساب|مديونيه)/)&&((cu&&cu.ok)||(su&&su.ok))){
+    if(cu&&cu.ok){const b=bal('c',cu.ok.id);say(`${cu.ok.name} ${b>0?'عليه '+jn(b):b<0?'له عندنا '+jn(-b):'حسابه صفر'}.`);return true}
+  }
+  return false;
+}
+
+/* ---------- إضافات ---------- */
+function asAddWh(toks,nt){
+  if(!asAllow('wh'))return;
+  const i=nt.findIndex(t=>t==='مخزن');let name=toks.slice(i+1).filter((t,k)=>!['جديد','باسم','اسمه','اسمو','اسم'].includes(aletters(t))).join(' ').trim();
+  if(!name)return ask2('ما اسم المخزن؟',toks.join(' '));
+  whForm();setv('#f_name',name);
+  return asSubmit().then(r=>asDone(r.ok?`تمت إضافة المخزن ${name}.`:'تعذّر الحفظ: '+r.msg));
+}
+function asAddParty(type,toks,nt){
+  if(!asAllow(type==='c'?'cust':'supp'))return;
+  const kw=type==='c'?'عميل':'مورد',i=nt.findIndex(t=>t===kw);
+  const stopI=nt.findIndex((t,k)=>k>i&&['رقم','هاتف','تليفون','موبايل','عنوان','رصيد'].includes(t));
+  let name=toks.slice(i+1,stopI<0?undefined:stopI).filter(t=>!['جديد','باسم','اسمه','اسمو','اسم'].includes(aletters(t))).join(' ').trim();
+  if(!name)return ask2(`ما اسم ${type==='c'?'العميل':'المورد'}؟`,toks.join(' '));
+  const pi=nt.findIndex(t=>['رقم','هاتف','تليفون','موبايل'].includes(t));const phone=pi>=0?joinDigits(toks,pi+1):'';
+  const ai=nt.findIndex(t=>t==='عنوان');
+  partyForm(type);setv('#f_name',name);if(phone)setv('#f_phone',phone);
+  return asSubmit().then(r=>asDone(r.ok?`تمت إضافة ${type==='c'?'العميل':'المورد'} ${name}.`:'تعذّر الحفظ: '+r.msg));
+}
+function asAddProduct(toks,nt){
+  if(!asAllow('prod'))return;
+  const i=nt.findIndex(t=>t==='صنف'||t==='منتج'||t==='اصناف'||t==='صنفا');
+  const KW=['سعر','تكلفه','شراء','بيع','باركود','مجموعه','قسم','فئه','كود','بسعر','والتكلفه','والبيع','وسعر','حد','تكلفته'];
+  let e=nt.findIndex((t,k)=>k>i&&(KW.includes(t)||KW.includes(stemW(t))));
+  const name=toks.slice(i+1,e<0?undefined:e).filter(t=>!['جديد','باسم','اسمه','اسمو','اسم'].includes(aletters(t))).join(' ').trim();
+  if(!name)return ask2('ما اسم الصنف؟',toks.join(' '));
+  let cost=null,price=null;
+  for(let k=0;k<nt.length-1;k++){
+    const t=stemW(nt[k]);
+    if(['شراء','تكلفه','تكلفته'].includes(t)){for(let j=k+1;j<Math.min(nt.length,k+4);j++)if(isNum(nt[j])){cost=+nt[j];break}}
+    if(t==='بيع'){for(let j=k+1;j<Math.min(nt.length,k+4);j++)if(isNum(nt[j])){price=+nt[j];break}}
+  }
+  if(price===null&&cost===null){const bi=nt.findIndex(t=>t==='بسعر'||t==='سعر'||t==='سعره');if(bi>=0)for(let j=bi+1;j<Math.min(nt.length,bi+3);j++)if(isNum(nt[j])){price=+nt[j];break}}
+  if(price===null)return ask2(`ما سعر بيع ${name}؟ وإن أحببت قل أيضاً سعر الشراء.`,toks.join(' ')+' بسعر');
+  const bci=nt.findIndex(t=>t==='باركود'),bc=bci>=0?joinDigits(toks,bci+1):'';
+  const gi=nt.findIndex(t=>['مجموعه','قسم','فئه'].includes(t));const grp=gi>=0?toks.slice(gi+1).filter(t=>!isNum(t)&&!['سعر','باركود','شراء','بيع'].includes(aletters(t))).slice(0,2).join(' '):'';
+  prodForm();setv('#f_name',name);setv('#f_price',price);setv('#f_cost',cost===null?0:cost);if(bc)setv('#f_bar',bc);if(grp)setv('#f_cat',grp);
+  return asSubmit().then(r=>asDone(r.ok?`تمت إضافة الصنف ${name} بسعر بيع ${num(price)}${cost!==null?' وتكلفة '+num(cost):''}.`:'تعذّر الحفظ: '+r.msg));
+}
+function asAddExpense(toks,nt){
+  if(!asAllow('exp'))return;
+  const FILL=new Set(['مبلغ','بقيمه','قيمته','جنيه','جنيها','عن','بند','بنود','جديد','سجل','اضف','اعمل','مصروف','مصروفات','مصاريف','دفعت','صرفت','ل','في','علي','نقدي','كاش','قيمه','ب','سجلت','تسجيل','اضافه']);
+  let amt=null;nt.forEach(t=>{if(amt===null&&isNum(t))amt=+t});
+  const cat=toks.filter((t,k)=>!isNum(nt[k])&&!FILL.has(stemW(nt[k]))&&!FILL.has(nt[k])).join(' ').trim();
+  if(amt===null)return ask2('كم قيمة المصروف؟',toks.join(' '));
+  if(!cat)return ask2('ما بند المصروف؟ مثل إيجار أو كهرباء.',toks.join(' '));
+  expForm();setv('#f_cat',cat);setv('#f_amt',amt);
+  if(/(تحويل|بنك)/.test(nt.join(' ')))setv('#f_method','bank');
+  return asSubmit().then(r=>asDone(r.ok?`سجّلت مصروف ${cat} بمبلغ ${jn(amt)}.`:'تعذّر الحفظ: '+r.msg));
+}
+
+/* ---------- قبض / سداد ---------- */
+async function asPayment(type,toks,nt,text){
+  if(!asAllow(type==='c'?'cust':'supp'))return;
+  const used=new Set();let amt=null,ai=-1;nt.forEach((t,k)=>{if(amt===null&&isNum(t)){amt=+t;ai=k}});used.add(ai);
+  if(type==='c'&&nt.includes('مورد')&&isAdmin())type='s';
+  const list=type==='c'?S.customers:S.suppliers,r=pickEnt(list,nt,used);
+  if(r&&r.amb)return ask2('أي '+(type==='c'?'عميل':'مورد')+' تقصد؟ '+r.amb.slice(0,3).map((p,i)=>(i+1)+') '+p.name).join('، '),text,r.amb);
+  if(!r||!r.ok)return ask2('من أي '+(type==='c'?'عميل':'مورد')+'؟ قل الاسم.',text);
+  if(amt===null)return ask2('كم المبلغ؟',text);
+  payForm(type);setv('#p_party',r.ok.id);setv('#p_amt',amt);
+  if(/(تحويل|بنك)/.test(nt.join(' ')))setv('#p_method','bank');else if(/(محفظه|فودافون|اتصالات)/.test(nt.join(' ')))setv('#p_method','wallet');
+  const res=await asSubmit();
+  asDone(res.ok?(type==='c'?`سجّلت قبض ${jn(amt)} من ${r.ok.name}. الرصيد المتبقي عليه ${jn(Math.max(0,bal('c',r.ok.id)))}.`:`سجّلت سداد ${jn(amt)} للمورد ${r.ok.name}.`):'تعذّر الحفظ: '+res.msg);
+}
+
+/* ---------- فواتير البيع والشراء ---------- */
+async function asInvoice(kind,toks,nt,text){
+  const sale=kind==='s';if(!asAllow(sale?'sales':'purch'))return;
+  if(!S.warehouses.length)return say('أضف مخزناً أولاً. قل مثلاً: أضف مخزن الرئيسي.');
+  const used=new Set(),lines=[];
+  /* الأصناف */
+  for(let guard=0;guard<10;guard++){
+    const r=pickEnt(S.products,nt,used,false);if(!r)break;
+    if(r.amb)return ask2('تقصد أي صنف؟ '+r.amb.slice(0,3).map((p,i)=>(i+1)+') '+p.name).join('، '),text,r.amb);
+    const pos=r.pos.slice().sort((a,b)=>a-b);pos.forEach(p=>used.add(p));
+    let q=null,qi=-1;
+    for(let j=pos[0]-1;j>=Math.max(0,pos[0]-3);j--){if(isNum(nt[j])&&!used.has(j)){q=+nt[j];qi=j;break}if(!UNITW.has(nt[j]))break}
+    if(q===null)for(let j=pos[pos.length-1]+1;j<Math.min(nt.length,pos[pos.length-1]+4);j++){if(isNum(nt[j])&&!used.has(j)&&!/^(بسعر|سعر)$/.test(nt[j-1]||'')){q=+nt[j];qi=j;break}if(!UNITW.has(nt[j])&&!['ب','و'].includes(nt[j]))break}
+    if(qi>=0)used.add(qi);
+    let pr=null;
+    for(let j=pos[pos.length-1]+1;j<Math.min(nt.length,pos[pos.length-1]+6);j++){
+      if(/^(بسعر|سعر|بـ)$/.test(nt[j])&&isNum(nt[j+1])&&!used.has(j+1)){pr=+nt[j+1];used.add(j+1);break}
+    }
+    lines.push({p:r.ok,q:q===null?1:q,pr});
+    const pn=ntoks(r.ok.name);nt.forEach((t,j)=>{if(!used.has(j)&&!isNum(t)&&pn.some(x=>sameW(t,x)))used.add(j)});
+  }
+  if(!lines.length)return ask2(`ما الأصناف والكميات؟ مثل: ${sale?'٥ سكر و٣ شاي':'١٠٠ سكر'}.`,text);
+  /* الطرف */
+  const parties=sale?S.customers:S.suppliers;
+  const pu=pickEnt(parties,nt,used,true);
+  if(pu&&pu.amb)return ask2('أي '+(sale?'عميل':'مورد')+' تقصد؟ '+pu.amb.slice(0,3).map((p,i)=>(i+1)+') '+p.name).join('، '),text,pu.amb);
+  const party=pu&&pu.ok?pu.ok:null;
+  const credit=/(اجل|آجل|بالاجل|علي الحساب|علي حسابه|دين)/.test(nt.join(' '));
+  if(credit&&!party)return ask2('الفاتورة آجلة، على أي '+(sale?'عميل':'مورد')+'؟',text);
+  /* مبلغ مدفوع وخصم */
+  const paidV=numAfter(nt,['مدفوع','المدفوع','دفع','دفعت','دفعلي','مقدم','عربون','دفعه'],used);
+  const disc=numAfter(nt,['خصم','تخفيض','خصمت'],used);
+  /* المخزن */
+  let wh=S.warehouses[0];
+  if(S.warehouses.length>1){const wr=pickEnt(S.warehouses,nt,used,true);if(wr&&wr.ok)wh=wr.ok;else if(wr&&wr.amb)return ask2('من أي مخزن؟ '+wr.amb.map(w=>w.name).join(' أم '),text,wr.amb)}
+  invForm(kind);
+  inv.lines=lines.map(l=>({p:l.p.id,q:String(l.q),pr:String(l.pr!==null?l.pr:(sale?l.p.price:l.p.cost))}));invDraw();
+  setv('#i_wh',wh.id);
+  if(party)setv('#i_party',party.id);
+  if(credit){setv('#i_term','credit');invCalc();setv('#i_paid',paidV||0)}
+  else if(party&&paidV!==null&&paidV>0){setv('#i_term','credit');invCalc();setv('#i_paid',paidV)}
+  if(disc)setv('#i_disc',disc);
+  if(/(تحويل|بنك)/.test(nt.join(' ')))setv('#i_method','bank');else if(/(محفظه|فودافون|اتصالات)/.test(nt.join(' ')))setv('#i_method','wallet');else if(/شيك/.test(nt.join(' ')))setv('#i_method','cheque');
+  invCalc();
+  const total=lines.reduce((a,l)=>a+l.q*(l.pr!==null?l.pr:(sale?l.p.price:l.p.cost)),0)-(disc||0);
+  const res=await asSubmit();
+  if(!res.ok)return asDone('لم أستطع حفظ الفاتورة: '+res.msg);
+  const last=(sale?S.sales:S.purchases)[0];
+  asDone(`تم حفظ فاتورة ${sale?'البيع':'الشراء'} ${last?last.no:''}: ${lines.map(l=>num(l.q)+' '+l.p.name).join('، ')}، بإجمالي ${jn(last?last.total:total)}${party?` على ${party.name}`:' نقداً'}${last&&last.total-last.paid>0.01?`، والمتبقي ${jn(last.total-last.paid)}`:''}.`);
+}
+
+/* ---------- الحذف والإلغاء (بتأكيد صوتي) ---------- */
+async function asConfirmFlow(question,run){
+  if(document.querySelector('#modal .mdl')){
+    ASS.pending={confirm:async()=>{const s0=ASS.seq;const b=document.getElementById('mok');if(b)b.click();for(let i=0;i<40&&ASS.seq===s0;i++)await asleep(100);const t=ASS.lastToast||{};say(t.err?'تعذّر التنفيذ: '+t.m:'تم التنفيذ.')}};
+    say(question+' قل «نعم» للتأكيد أو «لا» للتراجع.');return}
+  const t=ASS.lastToast;say(t&&t.err?t.m:'لا يمكن تنفيذ ذلك.');
+}
+async function asDelete(toks,nt,n){
+  if(!asAllow('admin'))return;
+  const used=new Set();
+  const tryList=[['prod','صنف',S.products,id=>prodDel(id),'الصنف'],['c','عميل',S.customers,id=>partyDel('c',id),'العميل'],['s','مورد',S.suppliers,id=>partyDel('s',id),'المورد'],['wh','مخزن',S.warehouses,id=>whDel(id),'المخزن']];
+  const key=/(صنف|منتج)/.test(n)?'prod':/عميل/.test(n)?'c':/مورد/.test(n)?'s':/مخزن/.test(n)?'wh':null;
+  const order=key?tryList.filter(x=>x[0]===key):tryList;
+  for(const [k,w,list,fn,label] of order){
+    const r=pickEnt(list,nt,new Set(),false);
+    if(r&&r.amb)return ask2('أيهم تقصد؟ '+r.amb.slice(0,3).map((p,i)=>(i+1)+') '+p.name).join('، '),toks.join(' '),r.amb);
+    if(r&&r.ok){closeM();ASS.lastToast=null;fn(r.ok.id);await asleep(250);return asConfirmFlow(`هل تريد حذف ${label} ${r.ok.name} نهائياً؟`)}
+  }
+  say('ماذا تريد أن أحذف؟ قل مثلاً: احذف الصنف سكر.');
+}
+async function asCancelInvoice(nt,n){
+  if(!asAllow('admin'))return;
+  const kind=/شراء/.test(n)?'p':'s',l=(kind==='s'?S.sales:S.purchases).slice().sort((a,b)=>(b.at||'').localeCompare(a.at||''))[0];
+  if(!l)return say('لا توجد فواتير لإلغائها.');
+  const noM=n.match(/(?:[sp]-?)?(\d{1,6})/);let target=l;
+  if(noM&&!/اخر/.test(n)){const f=(kind==='s'?S.sales:S.purchases).find(x=>parseInt(String(x.no).replace(/\D/g,''))===+noM[1]);if(f)target=f}
+  closeM();ASS.lastToast=null;invCancel(kind,target.id);await asleep(250);
+  return asConfirmFlow(`هل تريد إلغاء فاتورة ${kind==='s'?'البيع':'الشراء'} ${target.no} بقيمة ${jn(target.total)}؟`);
+}
+
+/* ---------- الصوت ---------- */
+function asVoices(){return window.speechSynthesis?speechSynthesis.getVoices():[]}
+function say(text,tag){
+  ASS.log.push({r:'a',t:text,tag});asDraw();
+  if(ASS.voice&&window.speechSynthesis){
+    try{
+      speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/[«»]/g,''));
+      const v=asVoices().find(x=>/^ar[-_]EG/i.test(x.lang))||asVoices().find(x=>/^ar/i.test(x.lang));
+      if(!v&&asVoices().length){if(!ASS.noAr){ASS.noAr=1;ASS.log.push({r:'a',t:'(لا يوجد صوت عربي مثبت على جهازك، لذلك سأرد كتابةً فقط. ثبّت صوتاً عربياً من إعدادات النظام لسماع الرد.)'});asDraw()}if(ASS.loop)setTimeout(asListen,300);return}
+      u.lang=v?v.lang:'ar-SA';if(v)u.voice=v;u.rate=1;
+      ASS.speaking=true;asDraw();
+      u.onend=u.onerror=()=>{ASS.speaking=false;asDraw();if(ASS.loop&&!ASS.listening)setTimeout(asListen,300)};
+      speechSynthesis.speak(u);return;
+    }catch(e){}
+  }
+  if(ASS.loop&&!ASS.listening)setTimeout(asListen,300);
+}
+function asListen(){
+  if(!SpeechRec){ASS.log.push({r:'a',t:'متصفحك لا يدعم التعرف على الصوت. استخدم Google Chrome أو Microsoft Edge، أو اكتب أوامرك في الصندوق.'});asDraw();return}
+  if(ASS.listening){try{ASS.rec.stop()}catch(e){}return}
+  try{speechSynthesis.cancel()}catch(e){}
+  const r=new SpeechRec();ASS.rec=r;r.lang='ar-EG';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+  let final='';
+  r.onstart=()=>{ASS.listening=true;ASS.interim='';asDraw()};
+  r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)final+=t;else it+=t}ASS.interim=it||final;asDraw()};
+  r.onerror=e=>{
+    ASS.listening=false;ASS.loop=false;
+    const m={'not-allowed':'تم رفض إذن الميكروفون. اسمح للموقع باستخدام الميكروفون من إعدادات المتصفح.','service-not-allowed':'تم رفض إذن الميكروفون.','no-speech':'لم أسمع شيئاً. اضغط على الميكروفون وتحدّث.','audio-capture':'لا يوجد ميكروفون متصل.','network':'التعرف على الصوت يحتاج اتصالاً بالإنترنت.'}[e.error]||'تعذّر التعرف على الصوت ('+e.error+').';
+    if(e.error!=='aborted'){ASS.log.push({r:'a',t:m});}asDraw();
+  };
+  r.onend=()=>{ASS.listening=false;const t=final.trim();ASS.interim='';asDraw();if(t)asHandle(t)};
+  try{r.start()}catch(e){ASS.listening=false}
+}
+function asStop(){try{ASS.rec&&ASS.rec.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}ASS.loop=false;ASS.speaking=false;asDraw()}
+
+/* ---------- الواجهة ---------- */
+const ASUG=['بيع 5 سكر للعميل أحمد','اشتر 100 شاي','كم رصيد الشاي؟','مبيعات اليوم','أرباح الشهر','النواقص','رصيد الخزينة','سجل مصروف إيجار 6000','سجل قبض 300 من العميل أحمد','أضف عميل جديد محمد رقم 01012345678','افتح التقارير','مساعدة'];
+function vAsst(){
+  if(!ASS.log.length)ASS.log.push({r:'a',t:`أهلاً ${ME?ME.name:''}، أنا الموظف المساعد. اضغط على الميكروفون وقل ما تريد، مثل «بيع ٥ سكر للعميل أحمد» أو «كم رصيد الشاي؟»، وأنا أنفّذ بصلاحيات حسابك.`});
+  $('#view').innerHTML=`<div class="asw">
+   <div class="card asc"><div class="ash"><div class="asav">🤖</div><div><b>الموظف المساعد</b><small id="asst">جاهز لتنفيذ أوامرك</small></div>
+    <div class="astg"><label><input type="checkbox" id="asv" ${ASS.voice?'checked':''}> الرد صوتياً</label><label><input type="checkbox" id="asl" ${ASS.loop?'checked':''}> محادثة مستمرة</label><button class="btn ghost sm" id="asc">مسح</button></div></div>
+    <div class="aslog" id="aslog"></div>
+    <div class="asint" id="asint"></div>
+    <div class="asbar"><button class="asmic" id="asmic" title="تحدّث">🎤</button><form id="asf" class="asform"><input class="in" id="asi" placeholder="أو اكتب الأمر هنا ثم Enter..." autocomplete="off"><button class="btn">إرسال</button></form></div>
+    <div class="aschips" id="aschips">${ASUG.map(s=>`<button class="aschip" type="button">${esc(s)}</button>`).join('')}</div>
+    <p class="hint" style="margin-top:10px">يعمل التعرف على الصوت في Google Chrome وMicrosoft Edge ويحتاج اتصالاً بالإنترنت. المساعد ينفّذ بنفس صلاحيات حسابك، والحذف والإلغاء يحتاجان تأكيدك صوتياً.</p></div></div>`;
+  $('#asmic').onclick=()=>ASS.listening?asStop():(ASS.loop=$('#asl').checked,asListen());
+  $('#asv').onchange=e=>{ASS.voice=e.target.checked;if(!ASS.voice)try{speechSynthesis.cancel()}catch(x){}};
+  $('#asl').onchange=e=>{ASS.loop=e.target.checked};
+  $('#asc').onclick=()=>{ASS.log=[];ASS.pending=null;vAsst()};
+  $('#asf').onsubmit=e=>{e.preventDefault();const v=$('#asi').value.trim();$('#asi').value='';if(v)asHandle(v)};
+  $$('.aschip').forEach(b=>b.onclick=()=>asHandle(b.textContent));
+  asDraw();
+}
+function asDraw(){
+  const L=$('#aslog');if(!L||curKey!=='asst')return;
+  L.innerHTML=ASS.log.map(m=>`<div class="asm ${m.r}"><div>${esc(m.t)}</div></div>`).join('')+(ASS.busy?'<div class="asm a"><div class="asdots"><i></i><i></i><i></i></div></div>':'');
+  L.scrollTop=L.scrollHeight;
+  const mic=$('#asmic');if(mic){mic.classList.toggle('on',ASS.listening);mic.textContent=ASS.listening?'⏹':'🎤'}
+  const st=$('#asst');if(st)st.textContent=ASS.listening?'أسمعك الآن... تحدّث':ASS.speaking?'أتحدث...':ASS.busy?'أنفّذ الأمر...':'جاهز لتنفيذ أوامرك';
+  const it=$('#asint');if(it)it.textContent=ASS.interim?'«'+ASS.interim+'»':'';
 }
 
 /* ============ تشغيل ============ */
