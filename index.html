@@ -1401,8 +1401,8 @@ async function asHandle(raw){
   ASS.log.push({r:'u',t:raw});asDraw();
   if(ASS.busy)return;ASS.busy=true;
   try{
-    let text=raw;
-    if(ASS.pending){
+    let text=raw,viaPending=false;
+    if(ASS.pending){viaPending=true;
       const P=ASS.pending;
       if(P.confirm){
         ASS.pending=null;
@@ -1415,7 +1415,7 @@ async function asHandle(raw){
       if(P.cands&&o>=0&&P.cands[o])text=P.text+' '+P.cands[o];
       else text=P.text+' '+raw;
     }
-    await asRoute(text);
+    if(viaPending||!(await asAgent(text)))await asRoute(text);
   }catch(e){console.error(e);say('حصل خطأ غير متوقع: '+(e.message||e))}
   finally{ASS.busy=false;asDraw()}
 }
@@ -1691,6 +1691,159 @@ async function asCancelInvoice(nt,n){
   return asConfirmFlow(`هل تريد إلغاء فاتورة ${kind==='s'?'البيع':'الشراء'} ${target.no} بقيمة ${jn(target.total)}؟`);
 }
 
+/* ---------- الوكيل الذكي: نموذج لغوي عبر Supabase Edge Function + أدوات تنفّذ داخل البرنامج ---------- */
+ASS.ai={state:'unknown',retryAt:0,msgs:[],warned:false};
+const AIPERM={find_products:null,find_parties:null,list_warehouses:null,get_summary:'rep',get_cash_balance:'cashbox',list_low_stock:null,list_recent_invoices:null,create_invoice:'inv',record_payment:'pay',add_expense:'exp',add_product:'prod',update_product:'prod',add_party:'party',add_warehouse:'wh',stock_operation:'ops',navigate:null,delete_item:'admin'};
+function aiDeny(name,a){
+  if(!ME)return 'يجب تسجيل الدخول';
+  const k=AIPERM[name];if(!k)return '';
+  if(k==='cashbox'&&!isAdmin())return 'الخزينة للمدير فقط';
+  if(k==='admin'&&!isAdmin())return 'هذه العملية للمدير فقط';
+  if(k==='rep'&&!can('rep'))return 'التقارير ليست ضمن صلاحيات الكاشير';
+  if(k==='inv')return (a.kind==='purchase'&&!can('purch'))?'فواتير الشراء ليست ضمن صلاحيات الكاشير':'';
+  if(k==='pay')return (a.type==='supplier'&&!can('supp'))?'سداد الموردين ليس ضمن صلاحيات الكاشير':'';
+  if(k==='exp')return can('exp')?'':'المصروفات ليست ضمن صلاحيات الكاشير';
+  if(k==='prod')return can('prod')?'':'الأصناف ليست ضمن صلاحيات الكاشير';
+  if(k==='party')return (a.type==='supplier'&&!can('supp'))?'الموردون ليسوا ضمن صلاحيات الكاشير':'';
+  if(k==='wh')return can('wh')?'':'المخازن ليست ضمن صلاحيات الكاشير';
+  if(k==='ops')return can('ops')?'':'العمليات المخزنية ليست ضمن صلاحيات الكاشير';
+  return '';
+}
+const aiQ=(q,txt)=>{const t=aclean(q||'').map(aletters).filter(x=>x&&!STOPW.has(x));if(!t.length)return true;const w=aclean(txt||'').map(aletters);return t.every(x=>w.some(y=>sameW(x,y)||y.includes(x)))};
+const aiPick=(o,keys)=>{const r={};keys.forEach(k=>{if(o[k]!==undefined&&o[k]!==null&&o[k]!=='')r[k]=o[k]});return r};
+const aiWh=id=>id&&S.warehouses.some(w=>w.id===id)?id:(S.warehouses[0]||{}).id;
+const MTH=m=>['cash','bank','cheque','wallet'].includes(m)?m:'cash';
+const AITOOLS={
+  async find_products(a){return S.products.filter(p=>aiQ(a.query,p.name+' '+p.sku+' '+(p.barcode||''))).slice(0,20).map(p=>({id:p.id,name:p.name,sku:p.sku,price:p.price,cost:p.cost,total_stock:totQ(p.id),min:p.min,stock_by_warehouse:Object.fromEntries(S.warehouses.map(w=>[w.name,qty(p.id,w.id)]))}))},
+  async find_parties(a){const c=a.type==='customer';return (c?S.customers:S.suppliers).filter(x=>aiQ(a.query,x.name+' '+(x.phone||''))).slice(0,20).map(x=>({id:x.id,name:x.name,phone:x.phone||'',balance:bal(c?'c':'s',x.id)}))},
+  async list_warehouses(){return S.warehouses.map(w=>({id:w.id,name:w.name}))},
+  async get_summary(a){const m=a.period==='day'?(d=>d===todayStr()):(d=>d.startsWith(ym()));const P=profitOf(m,a.period==='day'?(()=>false):(x=>x===ym()));return{period:a.period==='day'?'اليوم':'الشهر',net_sales:r2(P.net),purchases:r2(P.purch),expenses:r2(P.exps+P.sal),net_profit:r2(P.profit),sales_invoices:S.sales.filter(x=>m(x.date||'')).length}},
+  async get_cash_balance(){return{balance:cashBal()}},
+  async list_low_stock(){return lowList().slice(0,30).map(p=>({id:p.id,name:p.name,stock:totQ(p.id),min:p.min}))},
+  async list_recent_invoices(a){const s=a.kind==='sale',L=(s?S.sales:S.purchases).slice().sort((x,y)=>(y.at||'').localeCompare(x.at||'')).slice(0,Math.min(20,+a.limit||5));return L.map(x=>({id:x.id,no:x.no,date:x.date,party:x.pn,total:x.total,paid:x.paid,remaining:r2(x.total-x.paid)}))},
+  async create_invoice(a){
+    const kind=a.kind==='purchase'?'p':'s',sale=kind==='s';
+    if(!S.warehouses.length)return{error:'لا توجد مخازن، أضف مخزناً أولاً'};
+    if(!Array.isArray(a.lines)||!a.lines.length)return{error:'لا توجد أصناف'};
+    const lines=[];for(const l of a.lines){const p=S.products.find(x=>x.id===l.product_id);if(!p)return{error:'صنف غير موجود: '+l.product_id};const q=+l.quantity;if(!(q>0))return{error:'كمية غير صحيحة للصنف '+p.name};lines.push({p:p.id,q,pr:l.price!=null&&l.price!==''?+l.price:(sale?p.price:p.cost)})}
+    const wh=aiWh(a.warehouse_id);
+    if(a.party_id&&!(sale?S.customers:S.suppliers).some(x=>x.id===a.party_id))return{error:'الطرف غير موجود: '+a.party_id};
+    const credit=a.payment_type==='credit'||(+a.paid_amount>0&&a.party_id&&a.payment_type!=='cash');
+    if(credit&&!a.party_id)return{error:'الفاتورة الآجلة تحتاج اختيار '+(sale?'العميل':'المورد')};
+    invForm(kind);await asleep(150);
+    inv.lines=lines.map(l=>({p:l.p,q:String(l.q),pr:String(l.pr)}));invDraw();
+    setv('#i_wh',wh);if(a.party_id)setv('#i_party',a.party_id);
+    if(credit){setv('#i_term','credit');invCalc();setv('#i_paid',+a.paid_amount||0)}
+    if(+a.discount>0)setv('#i_disc',+a.discount);
+    setv('#i_method',MTH(a.method));if(a.note)setv('#i_note',a.note);invCalc();
+    const res=await asSubmit();if(!res.ok)return{error:res.msg||'تعذّر حفظ الفاتورة'};
+    const last=(sale?S.sales:S.purchases)[0];return{ok:true,invoice_no:last.no,total:last.total,paid:last.paid,remaining:r2(last.total-last.paid)};
+  },
+  async record_payment(a){
+    const c=a.type==='customer';if(!(+a.amount>0))return{error:'مبلغ غير صحيح'};
+    const P=(c?S.customers:S.suppliers).find(x=>x.id===a.party_id);if(!P)return{error:'الطرف غير موجود'};
+    payForm(c?'c':'s');await asleep(150);setv('#p_party',P.id);setv('#p_amt',+a.amount);setv('#p_method',MTH(a.method));if(a.note)setv('#p_note',a.note);
+    const res=await asSubmit();return res.ok?{ok:true,party:P.name,new_balance:bal(c?'c':'s',P.id)}:{error:res.msg};
+  },
+  async add_expense(a){
+    if(!(+a.amount>0)||!a.category)return{error:'التصنيف والمبلغ مطلوبان'};
+    expForm();await asleep(150);setv('#f_cat',a.category);setv('#f_amt',+a.amount);setv('#f_method',MTH(a.method));if(a.description)setv('#f_desc',a.description);
+    const res=await asSubmit();return res.ok?{ok:true}:{error:res.msg};
+  },
+  async add_product(a){
+    prodForm();await asleep(150);setv('#f_name',a.name);setv('#f_price',+a.price||0);setv('#f_cost',+a.cost||0);
+    if(a.barcode)setv('#f_bar',String(a.barcode));if(a.group)setv('#f_cat',a.group);if(a.unit)setv('#f_unit',a.unit);if(a.min_stock!=null)setv('#f_min',+a.min_stock);
+    const res=await asSubmit();return res.ok?{ok:true}:{error:res.msg};
+  },
+  async update_product(a){
+    const p=S.products.find(x=>x.id===a.product_id);if(!p)return{error:'الصنف غير موجود'};
+    const old={...p};
+    if(a.name)p.name=String(a.name);if(a.price!=null)p.price=+a.price;if(a.cost!=null)p.cost=+a.cost;if(a.min_stock!=null)p.min=+a.min_stock;if(a.barcode!=null)p.barcode=String(a.barcode);if(a.group)p.cat=String(a.group);
+    try{await put('products',p)}catch(e){Object.assign(p,old);return{error:(ASS.lastToast&&ASS.lastToast.m)||'تعذّر الحفظ'}}
+    toast('تم تعديل الصنف ✔');go();return{ok:true,product:p.name,price:p.price,cost:p.cost};
+  },
+  async add_party(a){
+    const c=a.type==='customer';partyForm(c?'c':'s');await asleep(150);setv('#f_name',a.name);if(a.phone)setv('#f_phone',String(a.phone));if(a.address)setv('#f_addr',a.address);if(a.opening_balance)setv('#f_open',+a.opening_balance);
+    const res=await asSubmit();return res.ok?{ok:true}:{error:res.msg};
+  },
+  async add_warehouse(a){whForm();await asleep(150);setv('#f_name',a.name);if(a.location)setv('#f_loc',a.location);if(a.manager)setv('#f_mgr',a.manager);const res=await asSubmit();return res.ok?{ok:true}:{error:res.msg}},
+  async stock_operation(a){
+    if(!S.warehouses.length)return{error:'لا توجد مخازن'};
+    const t=a.type;if(!['in','out','transfer','adjust'].includes(t))return{error:'نوع عملية غير معروف'};
+    const lines=[];for(const l of a.lines||[]){const p=S.products.find(x=>x.id===l.product_id);if(!p)return{error:'صنف غير موجود: '+l.product_id};lines.push({p:p.id,q:String(+l.quantity)})}
+    if(!lines.length)return{error:'لا توجد أصناف'};
+    op.type=t;op.lines=lines;op.fromWh=aiWh(a.from_warehouse_id);op.toWh=aiWh(t==='transfer'?(a.to_warehouse_id||(S.warehouses[1]||{}).id):a.to_warehouse_id);
+    if(location.hash==='#ops')go();else location.hash='#ops';await asleep(350);
+    if(a.note&&$('#opNote'))$('#opNote').value=a.note;
+    const s0=ASS.seq;submitOp();for(let i=0;i<60&&ASS.seq===s0;i++)await asleep(100);
+    const t2=ASS.lastToast||{};return ASS.seq!==s0&&!t2.err?{ok:true,message:t2.m}:{error:t2.m||'تعذّر التنفيذ'};
+  },
+  async navigate(a){
+    const k=a.section;if(!NAV[k])return{error:'شاشة غير معروفة'};
+    if(NAV[k][2]&&!isAdmin())return{error:'هذه الشاشة للمدير فقط'};if(!can(k))return{error:'ليست ضمن صلاحيات الكاشير'};
+    if(k==='stmt'&&a.party_id){goStmt(a.party_type==='supplier'?'s':'c',a.party_id)}
+    else if(k==='card'&&a.product_id){openCard(a.product_id)}
+    else location.hash='#'+k;
+    return{ok:true,opened:NAV[k][0]};
+  },
+  async delete_item(a){
+    const M={product:[S.products,id=>prodDel(id),'الصنف'],customer:[S.customers,id=>partyDel('c',id),'العميل'],supplier:[S.suppliers,id=>partyDel('s',id),'المورد'],warehouse:[S.warehouses,id=>whDel(id),'المخزن'],sale_invoice:[S.sales,id=>invCancel('s',id),'فاتورة البيع'],purchase_invoice:[S.purchases,id=>invCancel('p',id),'فاتورة الشراء']}[a.kind];
+    if(!M)return{error:'نوع غير معروف'};const it=M[0].find(x=>x.id===a.id);if(!it)return{error:'العنصر غير موجود'};
+    closeM();ASS.lastToast=null;M[1](it.id);await asleep(300);
+    if(document.querySelector('#modal .mdl')){
+      ASS.pending={confirm:async()=>{const s0=ASS.seq;const b=document.getElementById('mok');if(b)b.click();for(let i=0;i<40&&ASS.seq===s0;i++)await asleep(100);const t=ASS.lastToast||{};const m=t.err?'تعذّر التنفيذ: '+t.m:'تم التنفيذ.';ASS.ai.msgs.push({role:'user',content:'نعم، أكّد'},{role:'assistant',content:[{type:'text',text:m}]});say(m)}};
+      return{status:'awaiting_user_confirmation',item:(it.name||it.no),note:'اطلب من المستخدم قول «نعم» للتأكيد أو «لا» للتراجع'};
+    }
+    const t=ASS.lastToast;return{error:t&&t.err?t.m:'لا يمكن تنفيذ ذلك'};
+  },
+};
+function aiTrim(){
+  const m=ASS.ai.msgs;while(m.length>30)m.shift();
+  while(m.length&&!(m[0].role==='user'&&typeof m[0].content==='string'))m.shift();
+}
+async function aiCall(){
+  if(!sb||!sb.functions)throw new Error('offline');
+  const {data,error}=await sb.functions.invoke('assistant',{body:{messages:ASS.ai.msgs,ctx:{name:ME.name,role:ME.role,date:todayStr(),cur:pref.cur}}});
+  if(error)throw new Error(error.message||'invoke');
+  if(data&&data.error)throw new Error(data.error+(data.detail?': '+data.detail:''));
+  if(!data||!data.content)throw new Error('empty');
+  return data;
+}
+/* يرجع true إذا عالج الوكيل الذكي الأمر، وfalse إذا وجب الرجوع للمحرك المحلي */
+async function asAgent(text){
+  const AI=ASS.ai;if(AI.state==='off'&&Date.now()<AI.retryAt)return false;
+  AI.msgs.push({role:'user',content:text});aiTrim();
+  let started=false;
+  for(let it=0;it<10;it++){
+    let data;
+    try{data=await aiCall()}catch(e){
+      console.warn('assistant AI:',e.message);
+      if(!started){AI.msgs.pop();AI.state='off';AI.retryAt=Date.now()+(/no_key/.test(e.message)?600000:120000);
+        if(!AI.warned){AI.warned=true;ASS.log.push({r:'a',t:/no_key/.test(e.message)?'الفهم المفتوح غير مفعّل بعد (لم يُضَف مفتاح الذكاء الاصطناعي)، لذلك أعمل الآن بالأوامر المحددة. لتفعيله مجاناً: أنشئ مفتاح Gemini من aistudio.google.com وأضفه في Supabase باسم GEMINI_API_KEY.':'تعذّر الاتصال بخدمة الفهم المفتوح الآن، سأعمل بالأوامر المحددة مؤقتاً.'});asDraw()}
+        return false}
+      say('حصل خطأ أثناء التنفيذ: '+e.message);return true;
+    }
+    AI.state='on';
+    AI.msgs.push({role:'assistant',content:data.content});
+    const uses=data.content.filter(b=>b.type==='tool_use');
+    if(data.stop_reason==='tool_use'&&uses.length){
+      started=true;const results=[];
+      for(const u of uses){
+        let out;const deny=aiDeny(u.name,u.input||{});
+        if(deny)out={error:deny};
+        else if(!AITOOLS[u.name])out={error:'أداة غير معروفة'};
+        else{try{out=await AITOOLS[u.name](u.input||{})}catch(e){out={error:(ASS.lastToast&&ASS.lastToast.m)||e.message||'فشل التنفيذ'}}}
+        results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out).slice(0,6000)});
+      }
+      AI.msgs.push({role:'user',content:results});
+      continue;
+    }
+    const t=data.content.filter(b=>b.type==='text').map(b=>b.text).join(' ').trim();
+    say(t||'تم.');return true;
+  }
+  say('الأمر احتاج خطوات كثيرة، قسّمه إلى طلبات أصغر.');return true;
+}
+
 /* ---------- الصوت ---------- */
 function asVoices(){return window.speechSynthesis?speechSynthesis.getVoices():[]}
 function say(text,tag){
@@ -1741,7 +1894,7 @@ function vAsst(){
   $('#asmic').onclick=()=>ASS.listening?asStop():(ASS.loop=$('#asl').checked,asListen());
   $('#asv').onchange=e=>{ASS.voice=e.target.checked;if(!ASS.voice)try{speechSynthesis.cancel()}catch(x){}};
   $('#asl').onchange=e=>{ASS.loop=e.target.checked};
-  $('#asc').onclick=()=>{ASS.log=[];ASS.pending=null;vAsst()};
+  $('#asc').onclick=()=>{ASS.log=[];ASS.pending=null;ASS.ai.msgs=[];vAsst()};
   $('#asf').onsubmit=e=>{e.preventDefault();const v=$('#asi').value.trim();$('#asi').value='';if(v)asHandle(v)};
   $$('.aschip').forEach(b=>b.onclick=()=>asHandle(b.textContent));
   asDraw();
