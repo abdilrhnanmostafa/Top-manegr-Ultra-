@@ -1294,7 +1294,7 @@ function restorePick(){
 }
 
 /* ============ الموظف المساعد (تحكم صوتي) ============ */
-const ASS={log:[],voice:true,loop:false,listening:false,speaking:false,pending:null,interim:'',seq:0,lastToast:null,rec:null,busy:false,undo:null};
+const ASS={log:[],voice:true,loop:true,lastVoice:false,listening:false,speaking:false,pending:null,interim:'',seq:0,lastToast:null,rec:null,busy:false,undo:null};
 const SpeechRec=window.SpeechRecognition||window.webkitSpeechRecognition;
 const asleep=ms=>new Promise(r=>setTimeout(r,ms));
 (function(){const _t=toast;window.toast=function(m,t){ASS.lastToast={m:String(m).replace(/\s*✔/g,''),err:t==='err'};ASS.seq++;return _t.apply(this,arguments)}})();
@@ -1396,8 +1396,8 @@ function agreeWords(t){return /^(نعم|ايوه|ايوا|اه|تمام|اكيد
 function denyWords(t){return /^(لا|لا شكرا|مش عايز|متعملش|ماتعملش|خلاص|وقف|ارجع|تراجع|cancel|no|لا تحذف|لا تلغي)$/.test(ncl(t))}
 
 /* ---------- المحرك الرئيسي ---------- */
-async function asHandle(raw){
-  raw=String(raw||'').trim();if(!raw)return;
+async function asHandle(raw,voice){
+  raw=String(raw||'').trim();if(!raw)return;ASS.lastVoice=!!voice;
   ASS.log.push({r:'u',t:raw});asDraw();
   if(ASS.busy)return;ASS.busy=true;
   try{
@@ -1693,14 +1693,19 @@ async function asCancelInvoice(nt,n){
 
 /* ---------- الوكيل الذكي: نموذج لغوي عبر Supabase Edge Function + أدوات تنفّذ داخل البرنامج ---------- */
 ASS.ai={state:'unknown',retryAt:0,msgs:[],warned:false};
-const AIPERM={find_products:null,find_parties:null,list_warehouses:null,get_summary:'rep',get_cash_balance:'cashbox',list_low_stock:null,list_recent_invoices:null,create_invoice:'inv',record_payment:'pay',add_expense:'exp',add_product:'prod',update_product:'prod',add_party:'party',add_warehouse:'wh',stock_operation:'ops',navigate:null,delete_item:'admin'};
+const AIPERM={find_products:null,find_parties:'fp',list_warehouses:null,get_summary:'rep',get_report:'rep',get_cash_balance:'cashbox',list_low_stock:null,list_recent_invoices:null,get_invoice:null,create_invoice:'inv',create_return:'ret',record_payment:'pay',add_expense:'exp',add_product:'prod',update_product:'prod',add_party:'party',add_warehouse:'wh',stock_operation:'ops',get_item_card:'card',get_movements:'log',get_statement:'stmt',navigate:null,delete_item:'admin'};
 function aiDeny(name,a){
   if(!ME)return 'يجب تسجيل الدخول';
   const k=AIPERM[name];if(!k)return '';
   if(k==='cashbox'&&!isAdmin())return 'الخزينة للمدير فقط';
   if(k==='admin'&&!isAdmin())return 'هذه العملية للمدير فقط';
   if(k==='rep'&&!can('rep'))return 'التقارير ليست ضمن صلاحيات الكاشير';
+  if(k==='fp')return (a.type==='supplier'&&!can('supp'))?'الموردون ليسوا ضمن صلاحيات الكاشير':'';
   if(k==='inv')return (a.kind==='purchase'&&!can('purch'))?'فواتير الشراء ليست ضمن صلاحيات الكاشير':'';
+  if(k==='ret')return (a.kind==='purchase'?!can('pret'):!can('sret'))?'هذا النوع من المرتجعات ليس ضمن صلاحيات الكاشير':'';
+  if(k==='card')return can('card')?'':'كارت الصنف ليس ضمن صلاحيات الكاشير';
+  if(k==='log')return can('log')?'':'سجل الحركات ليس ضمن صلاحيات الكاشير';
+  if(k==='stmt')return (!can('stmt')||(a.type==='supplier'&&!can('supp')))?'كشف الحساب هذا ليس ضمن صلاحيات الكاشير':'';
   if(k==='pay')return (a.type==='supplier'&&!can('supp'))?'سداد الموردين ليس ضمن صلاحيات الكاشير':'';
   if(k==='exp')return can('exp')?'':'المصروفات ليست ضمن صلاحيات الكاشير';
   if(k==='prod')return can('prod')?'':'الأصناف ليست ضمن صلاحيات الكاشير';
@@ -1717,10 +1722,38 @@ const AITOOLS={
   async find_products(a){return S.products.filter(p=>aiQ(a.query,p.name+' '+p.sku+' '+(p.barcode||''))).slice(0,20).map(p=>({id:p.id,name:p.name,sku:p.sku,price:p.price,cost:p.cost,total_stock:totQ(p.id),min:p.min,stock_by_warehouse:Object.fromEntries(S.warehouses.map(w=>[w.name,qty(p.id,w.id)]))}))},
   async find_parties(a){const c=a.type==='customer';return (c?S.customers:S.suppliers).filter(x=>aiQ(a.query,x.name+' '+(x.phone||''))).slice(0,20).map(x=>({id:x.id,name:x.name,phone:x.phone||'',balance:bal(c?'c':'s',x.id)}))},
   async list_warehouses(){return S.warehouses.map(w=>({id:w.id,name:w.name}))},
-  async get_summary(a){const m=a.period==='day'?(d=>d===todayStr()):(d=>d.startsWith(ym()));const P=profitOf(m,a.period==='day'?(()=>false):(x=>x===ym()));return{period:a.period==='day'?'اليوم':'الشهر',net_sales:r2(P.net),purchases:r2(P.purch),expenses:r2(P.exps+P.sal),net_profit:r2(P.profit),sales_invoices:S.sales.filter(x=>m(x.date||'')).length}},
+  async get_summary(a){
+    const {d1,d2}=aiRange(a);
+    const P=profitOf(d=>d>=d1&&d<=d2,d1.endsWith('-01')?(m=>m>=d1.slice(0,7)&&m<=d2.slice(0,7)):(()=>false));
+    const by={};P.ex.forEach(x=>by[x.cat]=r2((by[x.cat]||0)+ +x.amt));
+    const inR=x=>(x.date||'')>=d1&&(x.date||'')<=d2;
+    return{from:d1,to:d2,gross_sales:r2(P.gross),sales_returns:r2(P.ret),net_sales:r2(P.net),cost_of_goods_sold:r2(P.cogs),gross_profit:r2(P.gp),expenses:r2(P.exps),salaries:r2(P.sal),net_profit:r2(P.profit),net_purchases:r2(P.purch),sales_invoices:S.sales.filter(inR).length,purchase_invoices:S.purchases.filter(inR).length,expenses_by_category:by};
+  },
+  async get_report(a){
+    const {d1,d2}=aiRange(a),L=Math.min(15,+a.limit||5),inR=x=>(x.date||'')>=d1&&(x.date||'')<=d2,top=(o,f)=>Object.entries(o).sort((x,y)=>f(y[1])-f(x[1])).slice(0,L);
+    switch(a.report){
+      case 'top_products':{const o={};S.sales.filter(inR).forEach(x=>x.lines.forEach(l=>{const t=o[l.p]||(o[l.p]={quantity:0,revenue:0,profit:0});t.quantity+=l.q;t.revenue+=l.q*l.pr;t.profit+=l.q*(l.pr-(l.cost||0))}));
+        S.returns.filter(r=>r.type==='s'&&inR(r)).forEach(r=>r.lines.forEach(l=>{const t=o[l.p];if(t){t.quantity-=l.q;t.revenue-=l.q*l.pr;t.profit-=l.q*(l.pr-(l.cost||0))}}));
+        return{from:d1,to:d2,top:top(o,t=>t.revenue).map(([id,t])=>({product:pName(id),quantity:r3(t.quantity),revenue:r2(t.revenue),profit:r2(t.profit)}))}}
+      case 'top_customers':{const o={};S.sales.filter(x=>x.party&&inR(x)).forEach(x=>o[x.party]=(o[x.party]||0)+x.total);S.returns.filter(r=>r.type==='s'&&r.party&&inR(r)).forEach(r=>o[r.party]=(o[r.party]||0)-r.total);
+        return{from:d1,to:d2,top:top(o,v=>v).map(([id,v])=>({customer:ptyName('c',id),sales:r2(v)}))}}
+      case 'receivables':case 'payables':{const c=a.report==='receivables',R=(c?S.customers:S.suppliers).map(x=>({name:x.name,balance:r2(bal(c?'c':'s',x.id))})).filter(x=>x.balance>0.009).sort((x,y)=>y.balance-x.balance);
+        return{total:r2(sumF(R,x=>x.balance)),count:R.length,top:R.slice(0,L),note:c?'أرصدة مستحقة لنا على العملاء':'أرصدة مستحقة علينا للموردين'}}
+      case 'inventory_value':return{items:S.products.length,value_at_cost:r2(sumF(S.products,p=>totQ(p.id)*(+p.cost||0))),value_at_selling_price:r2(sumF(S.products,p=>totQ(p.id)*(+p.price||0)))};
+      case 'expenses_by_category':{const o={};S.expenses.filter(inR).forEach(x=>o[x.cat]=(o[x.cat]||0)+ +x.amt);return{from:d1,to:d2,total:r2(sumF(Object.values(o),v=>v)),by_category:top(o,v=>v).map(([k,v])=>({category:k,amount:r2(v)}))}}
+      case 'sales_by_day':{const o={};S.sales.filter(inR).forEach(x=>o[x.date]=(o[x.date]||0)+x.total);return{from:d1,to:d2,days:Object.entries(o).sort((x,y)=>y[0].localeCompare(x[0])).slice(0,Math.min(31,+a.limit||7)).map(([d,v])=>({date:d,sales:r2(v)}))}}
+    }
+    return{error:'نوع تقرير غير معروف'};
+  },
   async get_cash_balance(){return{balance:cashBal()}},
   async list_low_stock(){return lowList().slice(0,30).map(p=>({id:p.id,name:p.name,stock:totQ(p.id),min:p.min}))},
-  async list_recent_invoices(a){const s=a.kind==='sale',L=(s?S.sales:S.purchases).slice().sort((x,y)=>(y.at||'').localeCompare(x.at||'')).slice(0,Math.min(20,+a.limit||5));return L.map(x=>({id:x.id,no:x.no,date:x.date,party:x.pn,total:x.total,paid:x.paid,remaining:r2(x.total-x.paid)}))},
+  async list_recent_invoices(a){const s=a.kind==='sale',L=(s?S.sales:S.purchases).filter(x=>!a.party_id||x.party===a.party_id).slice().sort((x,y)=>(y.at||'').localeCompare(x.at||'')).slice(0,Math.min(20,+a.limit||5));return L.map(x=>({id:x.id,no:x.no,date:x.date,party:x.pn,total:x.total,paid:x.paid,remaining:r2(x.total-x.paid)}))},
+  async get_invoice(a){
+    const s=a.kind==='sale',list=s?S.sales:S.purchases,n=String(a.invoice_no||'').replace(/\D/g,'').replace(/^0+/,'');
+    const x=list.find(i=>String(i.no).toLowerCase()===String(a.invoice_no||'').toLowerCase())||(n&&list.find(i=>String(i.no).replace(/\D/g,'').replace(/^0+/,'')===n));
+    if(!x)return{error:'لم أجد هذه الفاتورة'};
+    return{no:x.no,date:x.date,party:x.pn,party_id:x.party||'',total:x.total,paid:x.paid,warehouse:wName(x.wh),lines:x.lines.map((l,i)=>({product_id:l.p,product:pName(l.p),quantity:l.q,price:l.pr,returned:r3(retQty(x.id,i)),returnable:r3(l.q-retQty(x.id,i))}))};
+  },
   async create_invoice(a){
     const kind=a.kind==='purchase'?'p':'s',sale=kind==='s';
     if(!S.warehouses.length)return{error:'لا توجد مخازن، أضف مخزناً أولاً'};
@@ -1737,7 +1770,7 @@ const AITOOLS={
     if(+a.discount>0)setv('#i_disc',+a.discount);
     setv('#i_method',MTH(a.method));if(a.note)setv('#i_note',a.note);invCalc();
     const res=await asSubmit();if(!res.ok)return{error:res.msg||'تعذّر حفظ الفاتورة'};
-    const last=(sale?S.sales:S.purchases)[0];return{ok:true,invoice_no:last.no,total:last.total,paid:last.paid,remaining:r2(last.total-last.paid)};
+    await asClose();const last=(sale?S.sales:S.purchases)[0];return{ok:true,invoice_no:last.no,total:last.total,paid:last.paid,remaining:r2(last.total-last.paid)};
   },
   async record_payment(a){
     const c=a.type==='customer';if(!(+a.amount>0))return{error:'مبلغ غير صحيح'};
@@ -1778,6 +1811,63 @@ const AITOOLS={
     const s0=ASS.seq;submitOp();for(let i=0;i<60&&ASS.seq===s0;i++)await asleep(100);
     const t2=ASS.lastToast||{};return ASS.seq!==s0&&!t2.err?{ok:true,message:t2.m}:{error:t2.m||'تعذّر التنفيذ'};
   },
+  async create_return(a){
+    if(needUpgrade())return{error:'ميزة المرتجعات غير متاحة بعد'};
+    const sale=a.kind!=='purchase',kind=sale?'s':'p',list=sale?S.sales:S.purchases,L=Array.isArray(a.lines)?a.lines:[];
+    const norm=v=>String(v||'').replace(/\D/g,'').replace(/^0+/,'');
+    let x=null;
+    if(a.invoice_no){x=list.find(i=>String(i.no).toLowerCase()===String(a.invoice_no).toLowerCase())||(norm(a.invoice_no)&&list.find(i=>norm(i.no)===norm(a.invoice_no)));if(!x)return{error:'لم أجد الفاتورة '+a.invoice_no}}
+    else{
+      if(!a.party_id&&!L.length)return{error:'حدد رقم الفاتورة أو '+(sale?'العميل':'المورد')};
+      const has=(i,pid)=>i.lines.some((l,k)=>l.p===pid&&l.q-retQty(i.id,k)>1e-9);
+      const cand=list.filter(i=>(!a.party_id||i.party===a.party_id)&&i.lines.some((l,k)=>l.q-retQty(i.id,k)>1e-9)&&L.every(q=>has(i,q.product_id))).sort((p,q)=>(q.at||'').localeCompare(p.at||''));
+      if(!cand.length)return{error:'لم أجد فاتورة قابلة للإرجاع تحتوي هذه الأصناف، اطلب من المستخدم رقم الفاتورة'};
+      x=cand[0];
+    }
+    const rows=x.lines.map((l,i)=>({i,p:l.p,left:r3(l.q-retQty(x.id,i))})),assign={};
+    if(a.return_all||!L.length){rows.forEach(r=>{if(r.left>0)assign[r.i]=r.left})}
+    else for(const q of L){
+      let need=+q.quantity;if(!(need>0))return{error:'كمية غير صحيحة'};
+      const mine=rows.filter(r=>r.p===q.product_id&&r.left>0);
+      if(!mine.length)return{error:'الصنف «'+pName(q.product_id)+'» غير موجود في الفاتورة '+x.no+' أو سبق إرجاعه بالكامل'};
+      const avail=sumF(mine,r=>r.left);if(need>avail+1e-9)return{error:'الكمية المطلوبة من «'+pName(q.product_id)+'» أكبر من المتاح للإرجاع وهو '+num(avail)};
+      for(const r of mine){if(need<=1e-9)break;const t=Math.min(need,r.left-(assign[r.i]||0));if(t>0){assign[r.i]=(assign[r.i]||0)+t;need-=t}}
+    }
+    ASS.lastToast=null;retForm(kind,x.id);await asleep(200);
+    if(!$('#r_wh'))return{error:(ASS.lastToast&&ASS.lastToast.m)||'تعذّر فتح نموذج المرتجع'};
+    $$('.rline').forEach(row=>{const i=+row.dataset.i;if(assign[i]){const inp=$('input',row);inp.value=assign[i];inp.dispatchEvent(new Event('input',{bubbles:true}))}});
+    if(a.warehouse_id&&S.warehouses.some(w=>w.id===a.warehouse_id))setv('#r_wh',a.warehouse_id);
+    setv('#r_method',MTH(a.method));
+    if(x.party)setv('#r_ref',a.refund_amount!=null?+a.refund_amount||0:0);
+    if(a.note)setv('#r_note',a.note);
+    const res=await asSubmit();if(!res.ok)return{error:res.msg||'تعذّر حفظ المرتجع'};
+    await asClose();const r=S.returns[0];
+    return{ok:true,return_no:r.no,invoice_no:x.no,party:x.pn,return_value:r.total,refunded_now:r.refund,deducted_from_account:r2(r.total-r.refund)};
+  },
+  async get_item_card(a){
+    const p=S.products.find(x=>x.id===a.product_id);if(!p)return{error:'الصنف غير موجود'};
+    const sv={...CD};
+    try{
+      CD.p=p.id;CD.w=a.warehouse_id||'';CD.d1=a.from||'';CD.d2=a.to||'';
+      const D=cardData(),n=Math.min(30,+a.limit||10);
+      const rows=D.rows.slice(-n).reverse().map(r=>({date:localDay(r.m.at),type:(TYPES[r.m.type]||[r.m.type])[0],details:[r.m.ref,r.m.note].filter(Boolean).join(' — '),from:wName(r.m.from),to:wName(r.m.to),in:r.in,out:r.out,balance:r.run}));
+      return{product:p.name,unit:p.unit,warehouse:CD.w?wName(CD.w):'كل المخازن',opening_balance:D.open,total_in:D.ti,total_out:D.to,closing_balance:D.close,current_stock:D.now,min_stock:p.min,price:p.price,cost:p.cost,stock_by_warehouse:Object.fromEntries(S.warehouses.map(w=>[w.name,qty(p.id,w.id)])),movements_total:D.rows.length,latest_movements_newest_first:rows};
+    }finally{Object.assign(CD,sv)}
+  },
+  async get_movements(a){
+    const n=Math.min(30,+a.limit||10),w=a.warehouse_id||'';
+    const L=S.moves.filter(m=>(!a.product_id||m.p===a.product_id)&&(!a.type||m.type===a.type)&&(!w||m.from===w||m.to===w)&&(!a.from||localDay(m.at)>=a.from)&&(!a.to||localDay(m.at)<=a.to)).slice().sort((x,y)=>(y.at||'').localeCompare(x.at||''));
+    return{total_matching:L.length,movements_newest_first:L.slice(0,n).map(m=>({date:localDay(m.at),type:(TYPES[m.type]||[m.type])[0],product:pName(m.p),quantity:m.type==='adjust'?(m.diff!=null?m.diff:m.q):m.q,from:wName(m.from),to:wName(m.to),ref:m.ref||'',note:m.note||''}))};
+  },
+  async get_statement(a){
+    const c=a.type==='customer',P=pty(c?'c':'s',a.party_id);if(!P)return{error:'الطرف غير موجود'};
+    const sv={...ST};
+    try{
+      ST.type=c?'c':'s';ST.id=P.id;ST.d1=a.from||'';ST.d2=a.to||'';
+      const D=stmtData(),n=Math.min(25,+a.limit||8);
+      return{party:P.name,type:c?'عميل':'مورد',opening_balance:r2(D.open),total_debit:r2(D.ta),total_credit:r2(D.tb),closing_balance:r2(D.close),meaning:c?'الرصيد الموجب = مستحق لنا على العميل':'الرصيد الموجب = مستحق علينا للمورد',transactions_total:D.rows.length,latest_newest_first:D.rows.slice(-n).reverse().map(r=>({date:r.d,details:r.t,debit:r2(r.a),credit:r2(r.b),balance:r2(r.run)}))};
+    }finally{Object.assign(ST,sv)}
+  },
   async navigate(a){
     const k=a.section;if(!NAV[k])return{error:'شاشة غير معروفة'};
     if(NAV[k][2]&&!isAdmin())return{error:'هذه الشاشة للمدير فقط'};if(!can(k))return{error:'ليست ضمن صلاحيات الكاشير'};
@@ -1797,17 +1887,62 @@ const AITOOLS={
     const t=ASS.lastToast;return{error:t&&t.err?t.m:'لا يمكن تنفيذ ذلك'};
   },
 };
+const asClose=async()=>{await asleep(350);if(document.querySelector('#modal .mdl'))closeM()};
+function aiRange(a){
+  const t=todayStr(),day=n=>new Date(Date.now()-n*864e5).toLocaleDateString('en-CA');let d1,d2=t;
+  if(a.from||a.to){d1=a.from||'2000-01-01';d2=a.to||t}
+  else if(a.period==='day'||a.period==='today')d1=t;
+  else if(a.period==='yesterday')d1=d2=day(1);
+  else if(a.period==='week')d1=day(6);
+  else if(a.period==='year')d1=t.slice(0,4)+'-01-01';
+  else d1=ym()+'-01';
+  return{d1,d2};
+}
+const _s=d=>({type:'string',description:d}),_n=d=>({type:'number',description:d}),_e=(d,v)=>({type:'string',description:d,enum:v});
+const _L=extra=>({type:'array',description:'أسطر الأصناف',items:{type:'object',properties:Object.assign({product_id:_s('معرّف الصنف (id) من find_products'),quantity:_n('الكمية')},extra||{}),required:['product_id','quantity']}});
+const _T=(name,description,properties,required)=>({name,description,input_schema:{type:'object',properties:properties||{},required:required||[]}});
+const _PER={period:_e('الفترة (الافتراضي الشهر الحالي)',['day','yesterday','week','month','year']),from:_s('تاريخ البداية YYYY-MM-DD لفترة مخصصة'),to:_s('تاريخ النهاية YYYY-MM-DD')};
+const AIDEFS=[
+ _T('find_products','ابحث عن أصناف بالاسم أو الكود أو الباركود؛ ترجع المعرّف والسعر والتكلفة والرصيد في كل مخزن. استخدمها قبل أي عملية للحصول على product_id. إن لم تجد نتيجة جرّب كلمة واحدة فقط من الاسم.',{query:_s('جزء من اسم الصنف أو كوده، أو فارغ لعرض أول 20 صنفاً')}),
+ _T('find_parties','ابحث عن عميل أو مورد بالاسم أو الهاتف؛ ترجع المعرّف والرصيد الحالي.',{type:_e('نوع الطرف',['customer','supplier']),query:_s('جزء من الاسم')},['type']),
+ _T('list_warehouses','قائمة المخازن ومعرّفاتها.'),
+ _T('add_party','إضافة عميل أو مورد جديد.',{type:_e('نوع الطرف',['customer','supplier']),name:_s('الاسم'),phone:_s('الهاتف'),address:_s('العنوان'),opening_balance:_n('رصيد أول المدة (موجب = عليه لنا للعميل / علينا للمورد)')},['type','name']),
+ _T('create_invoice','إنشاء وحفظ فاتورة بيع أو شراء. السعر الافتراضي هو سعر البيع للبيع وتكلفة الصنف للشراء. الفاتورة الآجلة تحتاج party_id.',{kind:_e('نوع الفاتورة',['sale','purchase']),party_id:_s('معرّف العميل/المورد؛ اتركه فارغاً للنقدي بدون حساب'),warehouse_id:_s('معرّف المخزن؛ الافتراضي أول مخزن'),lines:_L({price:_n('سعر الوحدة إن ذكره المستخدم')}),payment_type:_e('نقدي مدفوعة بالكامل أو آجل',['cash','credit']),paid_amount:_n('المدفوع الآن في الآجل'),discount:_n('خصم على الفاتورة'),method:_e('طريقة الدفع',['cash','bank','cheque','wallet']),note:_s('ملاحظة')},['kind','lines']),
+ _T('create_return','إنشاء مرتجع مبيعات (العميل أرجع بضاعة) أو مرتجع مشتريات (إرجاع بضاعة للمورد) على فاتورة موجودة. إن لم يُذكر رقم الفاتورة يُستخدم أحدث فاتورة للطرف تحتوي الأصناف. للفاتورة ذات الحساب: refund_amount هو المبلغ المردود نقداً الآن، وما تبقى يُخصم من حساب الطرف.',{kind:_e('نوع المرتجع',['sale','purchase']),invoice_no:_s('رقم الفاتورة الأصلية مثل S-0005'),party_id:_s('معرّف العميل/المورد'),lines:_L(),return_all:{type:'boolean',description:'إرجاع كل الأصناف المتبقية في الفاتورة'},refund_amount:_n('المبلغ المردود نقداً الآن'),method:_e('طريقة الرد',['cash','bank','cheque','wallet']),warehouse_id:_s('مخزن الاستلام/الصرف'),note:_s('سبب الإرجاع')},['kind']),
+ _T('list_recent_invoices','آخر الفواتير مع المبالغ والمتبقي.',{kind:_e('نوع الفواتير',['sale','purchase']),limit:_n('العدد (حتى 20)'),party_id:_s('لتصفية فواتير طرف معين')},['kind']),
+ _T('get_invoice','تفاصيل فاتورة برقمها: الأصناف والكميات وما تم إرجاعه وما يمكن إرجاعه.',{kind:_e('نوع الفاتورة',['sale','purchase']),invoice_no:_s('رقم الفاتورة')},['kind','invoice_no']),
+ _T('record_payment','تسجيل قبض من عميل أو سداد لمورد.',{type:_e('نوع الطرف',['customer','supplier']),party_id:_s('معرّف الطرف'),amount:_n('المبلغ'),method:_e('طريقة الدفع',['cash','bank','cheque','wallet']),note:_s('ملاحظة')},['type','party_id','amount']),
+ _T('add_expense','تسجيل مصروف.',{category:_s('تصنيف المصروف مثل إيجار، كهرباء'),amount:_n('المبلغ'),method:_e('طريقة الدفع',['cash','bank','cheque','wallet']),description:_s('بيان')},['category','amount']),
+ _T('list_low_stock','تقرير النواقص: الأصناف التي رصيدها أقل من أو يساوي حد الطلب.'),
+ _T('get_summary','ملخص الأرباح والمبيعات والمشتريات والمصروفات لفترة: صافي المبيعات، تكلفة البضاعة، مجمل الربح، صافي الربح.',_PER),
+ _T('get_report','تقارير: أكثر الأصناف مبيعاً، أفضل العملاء، مديونيات العملاء، مستحقات الموردين، قيمة المخزون، المصروفات حسب التصنيف، المبيعات اليومية.',Object.assign({report:_e('نوع التقرير',['top_products','top_customers','receivables','payables','inventory_value','expenses_by_category','sales_by_day']),limit:_n('عدد النتائج')},_PER),['report']),
+ _T('get_item_card','كارت الصنف: رصيد أول الفترة والداخل والخارج والرصيد الحالي وآخر الحركات.',{product_id:_s('معرّف الصنف'),warehouse_id:_s('مخزن معين، أو فارغ لكل المخازن'),from:_s('من تاريخ'),to:_s('إلى تاريخ'),limit:_n('عدد آخر الحركات')},['product_id']),
+ _T('get_movements','سجل حركة المخزون العامة (وارد/صادر/تحويل/جرد) مع إمكانية التصفية بصنف أو نوع حركة أو تاريخ.',{product_id:_s('صنف معين'),type:_e('نوع الحركة',['in','out','transfer','adjust']),warehouse_id:_s('مخزن'),from:_s('من تاريخ'),to:_s('إلى تاريخ'),limit:_n('العدد')}),
+ _T('get_statement','كشف حساب عميل أو مورد: الرصيد وآخر المعاملات.',{type:_e('نوع الطرف',['customer','supplier']),party_id:_s('معرّف الطرف'),from:_s('من تاريخ'),to:_s('إلى تاريخ'),limit:_n('عدد المعاملات')},['type','party_id']),
+ _T('get_cash_balance','رصيد الخزينة (للمدير فقط).'),
+ _T('add_product','إضافة صنف جديد.',{name:_s('اسم الصنف'),price:_n('سعر البيع'),cost:_n('التكلفة'),barcode:_s('الباركود'),group:_s('المجموعة'),unit:_s('الوحدة'),min_stock:_n('حد الطلب')},['name']),
+ _T('update_product','تعديل سعر أو بيانات صنف.',{product_id:_s('معرّف الصنف'),name:_s('الاسم الجديد'),price:_n('سعر البيع'),cost:_n('التكلفة'),min_stock:_n('حد الطلب'),barcode:_s('الباركود'),group:_s('المجموعة')},['product_id']),
+ _T('add_warehouse','إضافة مخزن.',{name:_s('الاسم'),location:_s('الموقع'),manager:_s('المسؤول')},['name']),
+ _T('stock_operation','عملية مخزنية: in إدخال، out إخراج، transfer تحويل بين مخزنين، adjust جرد (الكمية = الرصيد الفعلي بعد العد).',{type:_e('نوع العملية',['in','out','transfer','adjust']),lines:_L(),from_warehouse_id:_s('مخزن المصدر'),to_warehouse_id:_s('مخزن الوجهة'),note:_s('ملاحظة')},['type','lines']),
+ _T('navigate','فتح شاشة في البرنامج.',{section:_e('الشاشة',['home','dash','sales','purch','cust','supp','stmt','exp','prod','wh','stock','sret','pret','cashbox','groups','card','ops','log','rep','users','set']),party_id:_s('لكشف حساب طرف معين'),party_type:_e('نوع الطرف',['customer','supplier']),product_id:_s('لفتح كارت صنف معين')},['section']),
+ _T('delete_item','حذف أو إلغاء عنصر (للمدير فقط). يطلب تأكيداً من المستخدم بعد الاستدعاء.',{kind:_e('نوع العنصر',['product','customer','supplier','warehouse','sale_invoice','purchase_invoice']),id:_s('معرّف العنصر')},['kind','id'])
+];
 function aiTrim(){
   const m=ASS.ai.msgs;while(m.length>30)m.shift();
   while(m.length&&!(m[0].role==='user'&&typeof m[0].content==='string'))m.shift();
 }
 async function aiCall(){
   if(!sb||!sb.functions)throw new Error('offline');
-  const {data,error}=await sb.functions.invoke('assistant',{body:{messages:ASS.ai.msgs,ctx:{name:ME.name,role:ME.role,date:todayStr(),cur:pref.cur}}});
-  if(error)throw new Error(error.message||'invoke');
+  const {data,error}=await sb.functions.invoke('assistant',{body:{messages:ASS.ai.msgs,tools:AIDEFS,ctx:{name:ME.name,role:ME.role,date:todayStr(),cur:pref.cur}}});
+  if(error){let d='';try{const j=await error.context.json();d=String((j&&(j.error||j.message))||'')+(j&&j.detail?': '+j.detail:'')}catch(e){}throw new Error(d||error.message||'invoke')}
   if(data&&data.error)throw new Error(data.error+(data.detail?': '+data.detail:''));
   if(!data||!data.content)throw new Error('empty');
   return data;
+}
+function aiWarnText(m){
+  if(/no_key/.test(m))return 'الفهم الذكي غير مفعّل: لم يُضَف مفتاح GEMINI_API_KEY في Supabase، لذلك أعمل الآن بالأوامر المحددة فقط.';
+  if(/not found|NOT_FOUND|404/i.test(m))return 'الفهم الذكي غير متصل: دالة assistant غير منشورة في Supabase بعد، لذلك أعمل بالأوامر المحددة مؤقتاً.';
+  return 'تعذّر الاتصال بالفهم الذكي ('+String(m).slice(0,160)+')، سأعمل بالأوامر المحددة مؤقتاً.';
 }
 /* يرجع true إذا عالج الوكيل الذكي الأمر، وfalse إذا وجب الرجوع للمحرك المحلي */
 async function asAgent(text){
@@ -1819,7 +1954,7 @@ async function asAgent(text){
     try{data=await aiCall()}catch(e){
       console.warn('assistant AI:',e.message);
       if(!started){AI.msgs.pop();AI.state='off';AI.retryAt=Date.now()+(/no_key/.test(e.message)?600000:120000);
-        if(!AI.warned){AI.warned=true;ASS.log.push({r:'a',t:/no_key/.test(e.message)?'الفهم المفتوح غير مفعّل بعد (لم يُضَف مفتاح الذكاء الاصطناعي)، لذلك أعمل الآن بالأوامر المحددة. لتفعيله مجاناً: أنشئ مفتاح Gemini من aistudio.google.com وأضفه في Supabase باسم GEMINI_API_KEY.':'تعذّر الاتصال بخدمة الفهم المفتوح الآن، سأعمل بالأوامر المحددة مؤقتاً.'});asDraw()}
+        const wt=aiWarnText(e.message);if(AI.warned!==wt){AI.warned=wt;ASS.log.push({r:'a',t:wt});asDraw()}
         return false}
       say('حصل خطأ أثناء التنفيذ: '+e.message);return true;
     }
@@ -1844,27 +1979,61 @@ async function asAgent(text){
   say('الأمر احتاج خطوات كثيرة، قسّمه إلى طلبات أصغر.');return true;
 }
 
-/* ---------- الصوت ---------- */
+/* ---------- الصوت: صوت عربي طبيعي (Gemini) ← صوت الجهاز العربي ← صوت احتياطي ---------- */
+const SPK={gen:0,audio:null,gOff:0};
 function asVoices(){return window.speechSynthesis?speechSynthesis.getVoices():[]}
+function spkStop(){SPK.gen++;ASS.speaking=false;try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}if(SPK.audio){try{SPK.audio.pause()}catch(e){}SPK.audio=null}}
+function spkText(t){t=String(t||'').replace(/[«»*_#`]/g,'').replace(/\s+/g,' ').trim();if(t.length<=450)return t;const c=t.slice(0,450),i=Math.max(c.lastIndexOf('.'),c.lastIndexOf('،'),c.lastIndexOf('؟'),c.lastIndexOf('!'));return i>160?c.slice(0,i+1):c}
+function spkPlay(url){return new Promise((res,rej)=>{const a=new Audio(url);SPK.audio=a;a.onended=()=>res();a.onerror=()=>rej(new Error('audio'));const p=a.play();if(p&&p.catch)p.catch(rej)})}
+function pcmWav(b64,rate){
+  const bin=atob(b64),n=bin.length,buf=new ArrayBuffer(44+n),v=new DataView(buf),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n,true);
+  const u=new Uint8Array(buf,44);for(let i=0;i<n;i++)u[i]=bin.charCodeAt(i);return new Blob([buf],{type:'audio/wav'});
+}
+async function spkGemini(t,gen){
+  if(Date.now()<SPK.gOff||!sb||!sb.functions)return false;
+  try{
+    const {data,error}=await sb.functions.invoke('assistant',{body:{tts:t}});
+    if(error||!data||!data.audio){SPK.gOff=Date.now()+180000;return false}
+    if(gen!==SPK.gen)return true;
+    const url=URL.createObjectURL(pcmWav(data.audio,data.rate||24000));
+    try{await spkPlay(url)}finally{URL.revokeObjectURL(url)}
+    return true;
+  }catch(e){SPK.gOff=Date.now()+180000;return false}
+}
+async function spkNative(t,gen){
+  if(!window.speechSynthesis)return false;
+  const v=asVoices().find(x=>/^ar[-_]EG/i.test(x.lang))||asVoices().find(x=>/^ar/i.test(x.lang));if(!v)return false;
+  return new Promise(res=>{const u=new SpeechSynthesisUtterance(t);u.voice=v;u.lang=v.lang;u.rate=1;u.onend=()=>res(true);u.onerror=()=>res(false);try{speechSynthesis.speak(u)}catch(e){res(false)}});
+}
+async function spkGoogle(t,gen){
+  const parts=[];let cur='';t.split(/(?<=[.!؟?،,])\s+/).forEach(x=>{if((cur+' '+x).length>170&&cur){parts.push(cur);cur=x}else cur=(cur+' '+x).trim()});if(cur)parts.push(cur);
+  const chunks=parts.flatMap(p=>p.length<=190?[p]:p.match(/.{1,180}(\s|$)/g)||[p]);
+  for(let i=0;i<chunks.length;i++){
+    if(gen!==SPK.gen)return true;
+    try{await spkPlay('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q='+encodeURIComponent(chunks[i].trim()))}catch(e){if(i===0)return false;return true}
+  }
+  return true;
+}
+async function spkSpeak(text){
+  spkStop();const gen=SPK.gen,t=spkText(text);
+  if(!t){asAfterSay(gen);return}
+  ASS.speaking=true;asDraw();let ok=false;
+  try{ok=await spkGemini(t,gen)||(gen===SPK.gen&&await spkNative(t,gen))||(gen===SPK.gen&&await spkGoogle(t,gen))}catch(e){}
+  if(gen!==SPK.gen)return;
+  ASS.speaking=false;
+  if(!ok&&!ASS.noVoiceWarn){ASS.noVoiceWarn=1;ASS.log.push({r:'a',t:'(تعذّر تشغيل الصوت على هذا الجهاز، سأرد كتابةً. تأكد من تفعيل دالة assistant في Supabase لسماع الصوت العربي الطبيعي.)'})}
+  asDraw();asAfterSay(gen);
+}
+function asAfterSay(gen){if(gen===SPK.gen&&ASS.loop&&ASS.lastVoice&&!ASS.listening)setTimeout(()=>{if(gen===SPK.gen&&!ASS.listening&&!ASS.busy)asListen()},350)}
 function say(text,tag){
   ASS.log.push({r:'a',t:text,tag});asDraw();
-  if(ASS.voice&&window.speechSynthesis){
-    try{
-      speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/[«»]/g,''));
-      const v=asVoices().find(x=>/^ar[-_]EG/i.test(x.lang))||asVoices().find(x=>/^ar/i.test(x.lang));
-      if(!v&&asVoices().length){if(!ASS.noAr){ASS.noAr=1;ASS.log.push({r:'a',t:'(لا يوجد صوت عربي مثبت على جهازك، لذلك سأرد كتابةً فقط. ثبّت صوتاً عربياً من إعدادات النظام لسماع الرد.)'});asDraw()}if(ASS.loop)setTimeout(asListen,300);return}
-      u.lang=v?v.lang:'ar-SA';if(v)u.voice=v;u.rate=1;
-      ASS.speaking=true;asDraw();
-      u.onend=u.onerror=()=>{ASS.speaking=false;asDraw();if(ASS.loop&&!ASS.listening)setTimeout(asListen,300)};
-      speechSynthesis.speak(u);return;
-    }catch(e){}
-  }
-  if(ASS.loop&&!ASS.listening)setTimeout(asListen,300);
+  if(ASS.voice)spkSpeak(text);else{spkStop();asAfterSay(SPK.gen)}
 }
 function asListen(){
   if(!SpeechRec){ASS.log.push({r:'a',t:'متصفحك لا يدعم التعرف على الصوت. استخدم Google Chrome أو Microsoft Edge، أو اكتب أوامرك في الصندوق.'});asDraw();return}
   if(ASS.listening){try{ASS.rec.stop()}catch(e){}return}
-  try{speechSynthesis.cancel()}catch(e){}
+  spkStop();
   const r=new SpeechRec();ASS.rec=r;r.lang='ar-EG';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
   let final='';
   r.onstart=()=>{ASS.listening=true;ASS.interim='';asDraw()};
@@ -1874,15 +2043,15 @@ function asListen(){
     const m={'not-allowed':'تم رفض إذن الميكروفون. اسمح للموقع باستخدام الميكروفون من إعدادات المتصفح.','service-not-allowed':'تم رفض إذن الميكروفون.','no-speech':'لم أسمع شيئاً. اضغط على الميكروفون وتحدّث.','audio-capture':'لا يوجد ميكروفون متصل.','network':'التعرف على الصوت يحتاج اتصالاً بالإنترنت.'}[e.error]||'تعذّر التعرف على الصوت ('+e.error+').';
     if(e.error!=='aborted'){ASS.log.push({r:'a',t:m});}asDraw();
   };
-  r.onend=()=>{ASS.listening=false;const t=final.trim();ASS.interim='';asDraw();if(t)asHandle(t)};
+  r.onend=()=>{ASS.listening=false;const t=final.trim();ASS.interim='';asDraw();if(t)asHandle(t,true)};
   try{r.start()}catch(e){ASS.listening=false}
 }
-function asStop(){try{ASS.rec&&ASS.rec.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}ASS.loop=false;ASS.speaking=false;asDraw()}
+function asStop(){try{ASS.rec&&ASS.rec.stop()}catch(e){}spkStop();ASS.loop=false;ASS.speaking=false;asDraw()}
 
 /* ---------- الواجهة ---------- */
-const ASUG=['بيع 5 سكر للعميل أحمد','اشتر 100 شاي','كم رصيد الشاي؟','مبيعات اليوم','أرباح الشهر','النواقص','رصيد الخزينة','سجل مصروف إيجار 6000','سجل قبض 300 من العميل أحمد','أضف عميل جديد محمد رقم 01012345678','افتح التقارير','مساعدة'];
+const ASUG=['بيع 5 سكر للعميل أحمد','اشتر 100 شاي من المورد خالد','مرتجع 2 سكر من العميل أحمد','كارت صنف الشاي','حركة الشاي هذا الشهر','النواقص','أرباح الشهر','أكثر الأصناف مبيعاً','مديونيات العملاء','أضف عميل جديد محمد رقم 01012345678','أضف مورد جديد شركة النور','رصيد الخزينة','سجل مصروف إيجار 6000'];
 function vAsst(){
-  if(!ASS.log.length)ASS.log.push({r:'a',t:`أهلاً ${ME?ME.name:''}، أنا الموظف المساعد. اضغط على الميكروفون وقل ما تريد، مثل «بيع ٥ سكر للعميل أحمد» أو «كم رصيد الشاي؟»، وأنا أنفّذ بصلاحيات حسابك.`});
+  if(!ASS.log.length)ASS.log.push({r:'a',t:`أهلاً ${ME?ME.name:''}، أنا الموظف المساعد. اضغط على الميكروفون وتحدّث معي كأنك تكلم موظفاً: «بيع ٥ سكر للعميل أحمد»، «أحمد رجّع ٢ سكر»، «كارت صنف الشاي»، «إيه النواقص؟»، «أرباح الشهر». وأنا أنفّذ بصلاحيات حسابك وأرد عليك صوتياً.`});
   $('#view').innerHTML=`<div class="asw">
    <div class="card asc"><div class="ash"><div class="asav">🤖</div><div><b>الموظف المساعد</b><small id="asst">جاهز لتنفيذ أوامرك</small></div>
     <div class="astg"><label><input type="checkbox" id="asv" ${ASS.voice?'checked':''}> الرد صوتياً</label><label><input type="checkbox" id="asl" ${ASS.loop?'checked':''}> محادثة مستمرة</label><button class="btn ghost sm" id="asc">مسح</button></div></div>
@@ -1892,7 +2061,7 @@ function vAsst(){
     <div class="aschips" id="aschips">${ASUG.map(s=>`<button class="aschip" type="button">${esc(s)}</button>`).join('')}</div>
     <p class="hint" style="margin-top:10px">يعمل التعرف على الصوت في Google Chrome وMicrosoft Edge ويحتاج اتصالاً بالإنترنت. المساعد ينفّذ بنفس صلاحيات حسابك، والحذف والإلغاء يحتاجان تأكيدك صوتياً.</p></div></div>`;
   $('#asmic').onclick=()=>ASS.listening?asStop():(ASS.loop=$('#asl').checked,asListen());
-  $('#asv').onchange=e=>{ASS.voice=e.target.checked;if(!ASS.voice)try{speechSynthesis.cancel()}catch(x){}};
+  $('#asv').onchange=e=>{ASS.voice=e.target.checked;if(!ASS.voice)spkStop()};
   $('#asl').onchange=e=>{ASS.loop=e.target.checked};
   $('#asc').onclick=()=>{ASS.log=[];ASS.pending=null;ASS.ai.msgs=[];vAsst()};
   $('#asf').onsubmit=e=>{e.preventDefault();const v=$('#asi').value.trim();$('#asi').value='';if(v)asHandle(v)};
