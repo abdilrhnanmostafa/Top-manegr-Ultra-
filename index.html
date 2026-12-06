@@ -1980,7 +1980,7 @@ async function asAgent(text){
 }
 
 /* ---------- الصوت: صوت عربي طبيعي (Gemini) ← صوت الجهاز العربي ← صوت احتياطي ---------- */
-const SPK={gen:0,audio:null,gOff:0};
+const SPK={gen:0,audio:null,gOff:0,err:''};
 function asVoices(){return window.speechSynthesis?speechSynthesis.getVoices():[]}
 function spkStop(){SPK.gen++;ASS.speaking=false;try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}if(SPK.audio){try{SPK.audio.pause()}catch(e){}SPK.audio=null}}
 function spkText(t){t=String(t||'').replace(/[«»*_#`]/g,'').replace(/\s+/g,' ').trim();if(t.length<=450)return t;const c=t.slice(0,450),i=Math.max(c.lastIndexOf('.'),c.lastIndexOf('،'),c.lastIndexOf('؟'),c.lastIndexOf('!'));return i>160?c.slice(0,i+1):c}
@@ -1994,12 +1994,17 @@ async function spkGemini(t,gen){
   if(Date.now()<SPK.gOff||!sb||!sb.functions)return false;
   try{
     const {data,error}=await sb.functions.invoke('assistant',{body:{tts:t}});
-    if(error||!data||!data.audio){SPK.gOff=Date.now()+180000;return false}
+    if(error||!data||!data.audio){
+      SPK.gOff=Date.now()+180000;SPK.err='';
+      if(error){try{const j=await error.context.json();SPK.err=String((j&&(j.error||j.message))||'')+(j&&j.detail?': '+j.detail:'')}catch(e){SPK.err=error.message||'invoke'}}
+      else if(data&&data.error)SPK.err=data.error+(data.detail?': '+data.detail:'');
+      else SPK.err='no audio';
+      return false}
     if(gen!==SPK.gen)return true;
     const url=URL.createObjectURL(pcmWav(data.audio,data.rate||24000));
     try{await spkPlay(url)}finally{URL.revokeObjectURL(url)}
     return true;
-  }catch(e){SPK.gOff=Date.now()+180000;return false}
+  }catch(e){SPK.gOff=Date.now()+180000;SPK.err=String(e.message||e);return false}
 }
 async function spkNative(t,gen){
   if(!window.speechSynthesis)return false;
@@ -2022,7 +2027,7 @@ async function spkSpeak(text){
   try{ok=await spkGemini(t,gen)||(gen===SPK.gen&&await spkNative(t,gen))||(gen===SPK.gen&&await spkGoogle(t,gen))}catch(e){}
   if(gen!==SPK.gen)return;
   ASS.speaking=false;
-  if(!ok&&!ASS.noVoiceWarn){ASS.noVoiceWarn=1;ASS.log.push({r:'a',t:'(تعذّر تشغيل الصوت على هذا الجهاز، سأرد كتابةً. تأكد من تفعيل دالة assistant في Supabase لسماع الصوت العربي الطبيعي.)'})}
+  if(!ok){const why=SPK.err||'المتصفح منع تشغيل الصوت';if(ASS.noVoiceWarn!==why){ASS.noVoiceWarn=why;ASS.log.push({r:'a',t:'(تعذّر تشغيل الصوت — السبب: '+String(why).slice(0,200)+'. حلّ بديل: ثبّت صوتاً عربياً من إعدادات الهاتف ← تحويل النص إلى كلام.)'})}}
   asDraw();asAfterSay(gen);
 }
 function asAfterSay(gen){if(gen===SPK.gen&&ASS.loop&&ASS.lastVoice&&!ASS.listening)setTimeout(()=>{if(gen===SPK.gen&&!ASS.listening&&!ASS.busy)asListen()},350)}
